@@ -89,13 +89,15 @@ job = {"state": "failed", "error": error} if error else wait(started)
 if job.get("state") != "succeeded":
     if error_name(job.get("error")) != "game_already_configured":
         finish(1)
-    # Already set up in Amethyst: point its existing configuration at gelaunch's paths instead.
-    targets = {"game": game, "profile": "default", "game_path": game_path, "prefix_path": prefix_path}
+    # Already set up in Amethyst: point its existing configuration at gelaunch's paths instead, moving
+    # the staging folder into the prefix too (Amethyst migrates the mod files; existing files win).
+    targets = {"game": game, "profile": "default", "game_path": game_path, "prefix_path": prefix_path,
+               "staging_path": staging_path}
     plan, error = call("games.reconfigure.plan", **targets)
     if error:
         finish(1)
     revision = (plan or {}).get("revision") or ((plan or {}).get("plan") or {}).get("revision")
-    started, error = call("games.reconfigure.start", revision=revision, confirm=True, **targets)
+    started, error = call("games.reconfigure.start", revision=revision, confirm=True, migrate_staging=True, **targets)
     if error or wait(started).get("state") != "succeeded":
         finish(1)
 
