@@ -34,6 +34,19 @@
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+// OK and Cancel at the bottom of a dialog, wired to accept and reject.
+QDialogButtonBox *okCancel(QDialog &dialog, QBoxLayout *layout)
+{
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    return buttons;
+}
+}
+
 namespace Dialogs
 {
 
@@ -67,10 +80,7 @@ std::optional<AppChoice> chooseApps(QWidget *parent, const QString &installName,
     steam->setChecked(Steam::detected());
     steam->setVisible(!Steam::shortcutFiles().isEmpty());
     layout->addWidget(steam);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
+    okCancel(dialog, layout);
     if (dialog.exec() != QDialog::Accepted) {
         return std::nullopt;
     }
@@ -127,10 +137,7 @@ std::optional<QString> chooseLocation(QWidget *parent, const QString &title, con
         }
     });
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
+    okCancel(dialog, layout);
     dialog.resize(600, dialog.sizeHint().height());
     if (dialog.exec() != QDialog::Accepted || combo->currentIndex() < 0) {
         return std::nullopt;
@@ -147,10 +154,7 @@ std::optional<QStringList> editEnvironment(QWidget *parent, const QString &title
     auto *edit = new QPlainTextEdit(lines.join(u'\n'), &dialog);
     edit->setPlaceholderText(u"PROTON_ENABLE_WAYLAND=1\nDXVK_HUD=fps"_s);
     layout->addWidget(edit);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
+    okCancel(dialog, layout);
     dialog.resize(500, 300);
     if (dialog.exec() != QDialog::Accepted) {
         return std::nullopt;
@@ -260,10 +264,7 @@ std::optional<QMap<QString, QString>> editEnhancements(QWidget *parent, const QS
     }
     pageLayout->addStretch();
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
+    okCancel(dialog, layout);
     dialog.resize(560, 640);
     if (dialog.exec() != QDialog::Accepted) {
         return std::nullopt;
@@ -295,7 +296,7 @@ chooseAmethystGame(QWidget *parent, const Launcher::App &app, const QList<Amethy
     const QString preset = !app.amethystGame.isEmpty() ? app.amethystGame : detected ? detected->id : QString();
     combo->setCurrentIndex(combo->findData(preset)); // -1 shows the placeholder
     layout->addWidget(combo);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    QDialogButtonBox *buttons = okCancel(dialog, layout);
     buttons->button(QDialogButtonBox::Ok)->setText(app.amethystGame.isEmpty() ? i18n("Add") : i18n("Save"));
     QPushButton *remove = nullptr;
     if (!app.amethystGame.isEmpty()) {
@@ -304,9 +305,6 @@ chooseAmethystGame(QWidget *parent, const Launcher::App &app, const QList<Amethy
             dialog.done(2);
         });
     }
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
     dialog.resize(480, dialog.sizeHint().height());
     const int result = dialog.exec();
     if (result == QDialog::Rejected || (result == QDialog::Accepted && combo->currentIndex() < 0)) {

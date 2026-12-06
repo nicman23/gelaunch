@@ -51,7 +51,5 @@ void setCommand(const QString &path);
 Launcher::Command configureCommand(const QString &amethyst, const QString &gameId, const QString &gameRoot, const QString &prefix, const QString &entryId);
 /// One line to stdout, prefixed \"gelaunch: amethyst:\": what is written where.
 void log(const QString &message);
-/// The real exe of a program (.lnk resolved).
-QString programExe(const Launcher::Install &install, const Launcher::App &app);
 
 }

@@ -144,7 +144,7 @@ void writeLibrary(const QList<Launcher::Install> &installs)
             if (app.amethystGame.isEmpty()) {
                 continue; // only programs the user added to Amethyst
             }
-            const QString exe = programExe(install, app);
+            const QString exe = Launcher::programExe(install.prefix, app.target);
             if (exe.isEmpty() || !QFileInfo(exe).isFile()) {
                 log(u"library: skipping %1 (%2): its exe could not be resolved from %3 (got \"%4\")"_s.arg(app.name, app.amethystGame, app.target, exe));
                 continue;
@@ -167,11 +167,6 @@ void writeLibrary(const QList<Launcher::Install> &installs)
     const bool ok = file.open(QIODevice::WriteOnly) && file.write(json) == json.size() && file.commit();
     log(ok ? u"library: wrote %1 with %2 entr%3"_s.arg(file.fileName()).arg(entries.size()).arg(entries.size() == 1 ? u"y"_s : u"ies"_s)
            : u"library: could not write %1: %2"_s.arg(file.fileName(), file.errorString()));
-}
-
-QString programExe(const Launcher::Install &install, const Launcher::App &app)
-{
-    return app.target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(install.prefix, app.target) : app.target;
 }
 
 Launcher::Command fetchGamesCommand()

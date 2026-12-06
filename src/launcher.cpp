@@ -127,6 +127,20 @@ QString slug(const QString &text)
     return out.isEmpty() ? u"game"_s : out;
 }
 
+QString uniqueName(const QString &base, const std::function<bool(const QString &)> &taken)
+{
+    QString name = base;
+    for (int n = 2; taken(name); ++n) {
+        name = base + u'-' + QString::number(n);
+    }
+    return name;
+}
+
+QString programExe(const QString &prefix, const QString &target)
+{
+    return target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(prefix, target) : target;
+}
+
 QString shellQuote(const QString &text)
 {
     static const QRegularExpression safe(u"^[\\w@%+=:,./-]+$"_s);
@@ -639,7 +653,7 @@ void syncGameLinks(const QList<Install> &installs)
     QMap<QString, QString> links; // name -> folder
     for (const Install &install : installs) {
         for (const App &app : install.apps) {
-            const QString exe = app.target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(install.prefix, app.target) : app.target;
+            const QString exe = programExe(install.prefix, app.target);
             if (exe.isEmpty() || !QFileInfo::exists(exe)) {
                 continue;
             }

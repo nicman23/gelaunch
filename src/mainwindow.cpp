@@ -369,18 +369,14 @@ Launcher::Install *MainWindow::findInstall(const QString &prefix)
 QString MainWindow::newPrefix(const QString &name)
 {
     const QString dir = Launcher::prefixesDir().isEmpty() ? Launcher::defaultPrefixesDir() : Launcher::prefixesDir();
-    const QString base = dir + u'/' + Launcher::slug(name);
-    QString prefix = base;
-    for (int n = 2; QFileInfo::exists(prefix) || findInstall(prefix); ++n) {
-        prefix = base + u'-' + QString::number(n);
-    }
-    return prefix;
+    return Launcher::uniqueName(dir + u'/' + Launcher::slug(name), [this](const QString &prefix) {
+        return QFileInfo::exists(prefix) || findInstall(prefix);
+    });
 }
 
 QString MainWindow::newId(const QString &prefix, const QString &name) const
 {
-    const QString base = QFileInfo(prefix).fileName() + u"--"_s + Launcher::slug(name);
-    auto taken = [this](const QString &id) {
+    return Launcher::uniqueName(QFileInfo(prefix).fileName() + u"--"_s + Launcher::slug(name), [this](const QString &id) {
         for (const Launcher::Install &install : m_installs) {
             for (const Launcher::App &app : install.apps) {
                 if (app.id == id) {
@@ -389,12 +385,7 @@ QString MainWindow::newId(const QString &prefix, const QString &name) const
             }
         }
         return false;
-    };
-    QString id = base;
-    for (int n = 2; taken(id); ++n) {
-        id = base + u'-' + QString::number(n);
-    }
-    return id;
+    });
 }
 
 QString MainWindow::pickProgram(const QString &title, const QString &startDir)
@@ -676,7 +667,7 @@ void MainWindow::warnMissing32BitMangoHud(const Launcher::Install &install, cons
     if (value != u"1"_s) {
         return;
     }
-    const QString exe = app.target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(install.prefix, app.target) : app.target;
+    const QString exe = Launcher::programExe(install.prefix, app.target);
     const auto info = Icons::peInfo(exe);
     if (!info || info->is64bit) {
         return;
@@ -781,7 +772,7 @@ void MainWindow::addToAmethyst()
 
     const Launcher::Install install = m_installs.at(sel->install);
     const Launcher::App app = install.apps.at(sel->app);
-    const QString exe = Amethyst::programExe(install, app);
+    const QString exe = Launcher::programExe(install.prefix, app.target);
     const auto detected = exe.isEmpty() ? std::nullopt : Amethyst::detect(games, exe, Launcher::gameFolder(install.prefix, exe));
     Amethyst::log(u"detect: %1: target=%2 exe=%3 game folder=%4 -> %5"_s.arg(app.name,
                                                                              app.target,
@@ -951,7 +942,7 @@ void MainWindow::openFileLocation()
     // The program's own folder; for a shortcut, the folder of what it points to.
     const Launcher::Install &install = m_installs.at(sel->install);
     const QString target = install.apps.at(sel->app).target;
-    const QString resolved = target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(install.prefix, target) : target;
+    const QString resolved = Launcher::programExe(install.prefix, target);
     QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(resolved.isEmpty() ? target : resolved).absolutePath()));
 }
 
@@ -989,10 +980,9 @@ void MainWindow::movePrefix()
         KMessageBox::error(this, i18n("A prefix cannot be moved into itself."));
         return;
     }
-    QString to = parent + u'/' + QFileInfo(from).fileName();
-    for (int n = 2; QFileInfo::exists(to); ++n) {
-        to = parent + u'/' + QFileInfo(from).fileName() + u'-' + QString::number(n);
-    }
+    const QString to = Launcher::uniqueName(parent + u'/' + QFileInfo(from).fileName(), [](const QString &path) {
+        return QFileInfo::exists(path);
+    });
 
     statusBar()->showMessage(i18n("Moving %1 to %2…", name, to));
     spawn(

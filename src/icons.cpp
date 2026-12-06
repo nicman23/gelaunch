@@ -58,12 +58,11 @@ public:
 
     QString utf16(qint64 offset, qint64 chars)
     {
+        // Windows stores UTF-16LE, which is the host's own char16_t layout here: GE-Proton (and so gelaunch) is
+        // x86-64 only, and every current desktop CPU is little-endian. The assert stops a big-endian build.
+        static_assert(Q_BYTE_ORDER == Q_LITTLE_ENDIAN, "UTF-16LE strings are read in place");
         const QByteArrayView raw = bytes(offset, chars * 2);
-        QString out;
-        for (qint64 i = 0; i + 1 < raw.size(); i += 2) {
-            out += QChar(qFromLittleEndian<quint16>(raw.data() + i));
-        }
-        return out;
+        return QStringView(reinterpret_cast<const char16_t *>(raw.data()), raw.size() / 2).toString();
     }
     QString utf16z(qint64 offset)
     {

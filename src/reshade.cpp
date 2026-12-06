@@ -69,7 +69,7 @@ QString dllName(ReShade::Api api)
 
 QString programFile(const QString &prefix, const QString &target)
 {
-    const QString exe = target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(prefix, target) : target;
+    const QString exe = Launcher::programExe(prefix, target);
     return QFileInfo(exe).isFile() ? exe : QString();
 }
 
