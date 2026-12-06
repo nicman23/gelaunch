@@ -133,6 +133,7 @@ void MainWindow::setupActions()
                                    install();
                                }),
                            QKeySequence::Open);
+    add(u"adopt"_s, i18n("&Adopt Archive…"), u"archive-extract"_s, &MainWindow::adopt);
     add(u"add_existing"_s, i18n("Add &Existing Program…"), u"list-add"_s, &MainWindow::addExisting);
     add(u"open_games_folder"_s, i18n("Open &Games Folder"), u"folder-games"_s, [this] {
         Launcher::syncGameLinks(m_installs);
@@ -527,7 +528,7 @@ void MainWindow::checkForUpdate()
     process->start(command.program, command.args);
 }
 
-void MainWindow::scanShortcuts(const QString &prefix)
+void MainWindow::scanShortcuts(const QString &prefix, const QString &programsFolder)
 {
     // A GOG game: its umu id lets protonfixes apply the game's own fixes. Kept in the install's environment (visible, editable).
     if (Launcher::Install *install = findInstall(prefix)) {
@@ -564,12 +565,29 @@ void MainWindow::scanShortcuts(const QString &prefix)
     }
 
     QStringList candidates = found.values();
+    if (!programsFolder.isEmpty()) { // an adopted archive: its programs, shallowest first
+        static const QRegularExpression notGame(u"unins|redist|dxsetup|dxwebsetup|oalinst|physx|dotnet|crash|setup|install"_s,
+                                                QRegularExpression::CaseInsensitiveOption);
+        QStringList exes;
+        QDirIterator exe(programsFolder, {u"*.exe"_s}, QDir::Files, QDirIterator::Subdirectories);
+        while (exe.hasNext() && exes.size() < 200) {
+            const QString file = exe.next();
+            if (!known.contains(file) && !notGame.match(QFileInfo(file).fileName()).hasMatch()) {
+                exes << file;
+            }
+        }
+        std::sort(exes.begin(), exes.end(), [](const QString &a, const QString &b) {
+            return a.count(u'/') != b.count(u'/') ? a.count(u'/') < b.count(u'/') : a < b;
+        });
+        candidates << exes;
+    }
     if (candidates.isEmpty()) {
         if (hasApps) {
             statusBar()->showMessage(i18n("No new shortcuts in %1.", name), 5000);
             return;
         }
-        const QString exe = pickProgram(i18n("No Shortcuts Found: Choose the Program for %1", name), gameDir(prefix));
+        const QString exe =
+            pickProgram(i18n("No Shortcuts Found: Choose the Program for %1", name), programsFolder.isEmpty() ? gameDir(prefix) : programsFolder);
         if (exe.isEmpty()) {
             return;
         }
@@ -1066,6 +1084,38 @@ void MainWindow::movePrefix()
             statusBar()->showMessage(i18n("Moved %1 to %2", install->name, to), 5000);
         },
         i18n("Moving %1's prefix failed.", name));
+}
+
+void MainWindow::adopt()
+{
+    const QString archive = QFileDialog::getOpenFileName(this,
+                                                         i18n("Adopt Archive"),
+                                                         downloadsDir(),
+                                                         i18n("Archives (*.zip *.rar *.7z *.tar *.tar.gz *.tgz *.tar.xz *.tar.zst *.exe);;All files (*)"));
+    if (archive.isEmpty()) {
+        return;
+    }
+    bool ok = false;
+    const QString name = QInputDialog::getText(this, i18n("Adopt"), i18n("Name:"), QLineEdit::Normal, Launcher::guessName(archive), &ok).trimmed();
+    if (!ok || name.isEmpty()) {
+        return;
+    }
+    const QString prefix = newPrefix(name);
+    // C:\Games\<name>; Proton builds the rest of the prefix around drive_c on the first launch.
+    const QString folder = prefix + u"/pfx/drive_c/Games/"_s + Launcher::slug(name);
+    QDir().mkpath(folder);
+    m_installs << Launcher::Install{name, prefix, {}, {}}; // listed right away, so the prefix is never orphaned
+    store();
+    statusBar()->showMessage(i18n("Extracting %1…", QFileInfo(archive).fileName()));
+    spawn(
+        Launcher::extractCommand(archive, folder),
+        Output::Background,
+        [this, prefix, folder](int exitCode) {
+            if (exitCode == 0) {
+                scanShortcuts(prefix, folder);
+            }
+        },
+        i18n("Extracting %1 failed.", QFileInfo(archive).fileName()));
 }
 
 void MainWindow::addExisting()

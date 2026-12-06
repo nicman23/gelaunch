@@ -482,6 +482,11 @@ Command winetricksCommand(const QString &prefix)
                    {}};
 }
 
+Command extractCommand(const QString &archive, const QString &destination)
+{
+    return Command{u"7z"_s, {u"x"_s, u"-y"_s, u"-bso0"_s, u"-bsp0"_s, u"-o"_s + destination, archive}, {}, {}};
+}
+
 Command updateCommand(bool checkOnly)
 {
     const QString dir = dataDir() + u"/proton"_s;

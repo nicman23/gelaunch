@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<gui name="gelaunch" version="2"
+<gui name="gelaunch" version="3"
      xmlns="http://www.kde.org/standards/kxmlgui/1.0"
      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
      xsi:schemaLocation="http://www.kde.org/standards/kxmlgui/1.0 http://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
   <MenuBar>
     <Menu name="file">
       <Action name="install"/>
+      <Action name="adopt"/>
       <Action name="add_existing"/>
       <Action name="open_games_folder"/>
     </Menu>
@@ -38,6 +39,7 @@
   <ToolBar name="mainToolBar">
     <text>Main Toolbar</text>
     <Action name="install"/>
+    <Action name="adopt"/>
     <Action name="run"/>
     <Action name="run_in_prefix"/>
     <Action name="remove"/>

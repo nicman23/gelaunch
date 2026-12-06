@@ -109,6 +109,8 @@ Command installerCommand(const QString &prefix, const QString &exe, const QStrin
 QString gogUmuId(const QString &prefix);
 /// GE-Proton's bundled winetricks (its own window), against Proton's wine with the prefix selected.
 Command winetricksCommand(const QString &prefix);
+/// Extracts an archive (zip, rar, 7z, tar.*, self-extracting .exe) into destination with 7-Zip.
+Command extractCommand(const QString &archive, const QString &destination);
 /// Download the latest GE-Proton (or with checkOnly, print its folder name).
 Command updateCommand(bool checkOnly);
 

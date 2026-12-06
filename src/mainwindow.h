@@ -67,7 +67,8 @@ private:
     void updateProton(std::function<void()> then = {});
     void checkForUpdate();
 
-    void scanShortcuts(const QString &prefix);
+    /// Offers new .lnk files (and with programsFolder, the .exe files in it) as programs.
+    void scanShortcuts(const QString &prefix, const QString &programsFolder = {});
     std::optional<Choice> chooseApps(const QString &installName, const QStringList &candidates);
     void addApps(const QString &prefix, const Choice &choice);
     void removeShortcuts(const Launcher::App &app); ///< .desktop entry and Steam shortcut
@@ -89,6 +90,7 @@ private:
     void killWine();
     void movePrefix();
     void addExisting();
+    void adopt(); ///< a game from an archive instead of an installer
     void remove(); ///< whatever is selected
     void removeApp();
     void removeInstall();
