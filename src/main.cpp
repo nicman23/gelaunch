@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 gelaunch contributors
 
-#include "launcher.h"
-#include "mainwindow.h"
-#include "steam.h"
+#include "helpers/launcher.h"
+#include "helpers/steam.h"
+#include "ui/mainwindow.h"
 
 #include <KAboutData>
 #include <KLocalizedString>

@@ -18,13 +18,24 @@ include(FeatureSummary)
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)
 find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Config ConfigWidgets CoreAddons I18n WidgetsAddons XmlGui)
 
-add_executable(gelaunch src/main.cpp src/mainwindow.cpp src/dialogs.cpp src/amethyst.cpp src/launcher.cpp src/steam.cpp src/icons.cpp src/reshade.cpp src/gelaunch.qrc)
+add_executable(gelaunch
+    src/main.cpp
+    src/ui/mainwindow.cpp
+    src/ui/dialogs.cpp
+    src/helpers/launcher.cpp
+    src/helpers/steam.cpp
+    src/helpers/icons.cpp
+    src/helpers/reshade.cpp
+    src/helpers/amethyst.cpp
+    src/gelaunch.qrc
+)
+target_include_directories(gelaunch PRIVATE src)
 target_link_libraries(gelaunch PRIVATE Qt6::Gui KF6::ConfigCore Qt6::Widgets KF6::ConfigWidgets KF6::CoreAddons KF6::I18n KF6::WidgetsAddons KF6::XmlGui)
 
 install(TARGETS gelaunch ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-install(FILES gelaunch.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(FILES data/gelaunch.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 # Dolphin "Adopt with gelaunch" action for archives: a service menu, never a default handler.
-install(FILES gelaunch-adopt.desktop DESTINATION ${KDE_INSTALL_DATADIR}/kio/servicemenus)
+install(FILES data/gelaunch-adopt.desktop DESTINATION ${KDE_INSTALL_DATADIR}/kio/servicemenus)
 
 
 file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES src/*.cpp src/*.h)

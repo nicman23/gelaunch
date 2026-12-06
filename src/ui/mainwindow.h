@@ -3,7 +3,7 @@
 #pragma once
 
 #include "dialogs.h"
-#include "launcher.h"
+#include "helpers/launcher.h"
 
 #include <KXmlGuiWindow>
 

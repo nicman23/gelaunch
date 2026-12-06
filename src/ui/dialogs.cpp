@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 gelaunch contributors
 
 #include "dialogs.h"
-#include "reshade.h"
-#include "steam.h"
+#include "helpers/reshade.h"
+#include "helpers/steam.h"
 
 #include <KFormat>
 #include <KLocalizedString>

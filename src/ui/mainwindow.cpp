@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 gelaunch contributors
 
 #include "mainwindow.h"
-#include "amethyst.h"
 #include "dialogs.h"
-#include "icons.h"
-#include "reshade.h"
-#include "steam.h"
+#include "helpers/amethyst.h"
+#include "helpers/icons.h"
+#include "helpers/reshade.h"
+#include "helpers/steam.h"
 
 #include <KActionCollection>
 #include <KLocalizedString>

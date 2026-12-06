@@ -1,11 +1,11 @@
 <!DOCTYPE RCC>
 <RCC version="1.0">
   <qresource prefix="/kxmlgui5/gelaunch">
-    <file>gelaunchui.rc</file>
+    <file alias="gelaunchui.rc">ui/gelaunchui.rc</file>
   </qresource>
   <qresource prefix="/amethyst">
-    <file alias="plugin.json">amethyst/plugin.json</file>
-    <file alias="provider.py">amethyst/provider.py</file>
-    <file alias="configure.py">amethyst/configure.py</file>
+    <file alias="plugin.json">helpers/amethyst/plugin.json</file>
+    <file alias="provider.py">helpers/amethyst/provider.py</file>
+    <file alias="configure.py">helpers/amethyst/configure.py</file>
   </qresource>
 </RCC>

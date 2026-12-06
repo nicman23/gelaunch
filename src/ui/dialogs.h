@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "amethyst.h"
-#include "launcher.h"
+#include "helpers/amethyst.h"
+#include "helpers/launcher.h"
 
 #include <QIcon>
 
