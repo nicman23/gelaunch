@@ -82,6 +82,7 @@ private:
     void editGlobalEnvironment();
     void editInstallEnvironment();
     void editEnhancements();
+    void addToAmethyst();
     std::optional<QStringList> editEnvironment(const QString &title, const QString &description, const QStringList &lines);
     void runInPrefix();
     void rescan();
@@ -100,4 +101,5 @@ private:
     QTreeWidget *m_tree;
     QList<QProcess *> m_processes;
     QList<Launcher::Install> m_installs;
+    bool m_amethystFetchTried = false; ///< fetch Amethyst's game list at most once per run
 };

@@ -520,7 +520,12 @@ QList<Install> load()
             for (auto it = enhancementObject.constBegin(); it != enhancementObject.constEnd(); ++it) {
                 chosen.insert(it.key(), it.value().toString());
             }
-            install.apps << App{app[u"name"].toString(), app[u"target"].toString(), app[u"id"].toString(), app[u"options"].toString(), chosen};
+            install.apps << App{app[u"name"].toString(),
+                                app[u"target"].toString(),
+                                app[u"id"].toString(),
+                                app[u"options"].toString(),
+                                chosen,
+                                app[u"amethyst"].toString()};
         }
         installs << install;
     }
@@ -545,11 +550,15 @@ bool save(const QList<Install> &installs)
     for (const Install &install : installs) {
         QJsonArray apps;
         for (const App &app : install.apps) {
-            apps << QJsonObject{{u"name"_s, app.name},
-                                {u"target"_s, app.target},
-                                {u"id"_s, app.id},
-                                {u"options"_s, app.options},
-                                {u"enhancements"_s, QJsonObject::fromVariantMap(toVariantMap(app.enhancements))}};
+            QJsonObject object{{u"name"_s, app.name},
+                               {u"target"_s, app.target},
+                               {u"id"_s, app.id},
+                               {u"options"_s, app.options},
+                               {u"enhancements"_s, QJsonObject::fromVariantMap(toVariantMap(app.enhancements))}};
+            if (!app.amethystGame.isEmpty()) {
+                object.insert(u"amethyst"_s, app.amethystGame);
+            }
+            apps << object;
         }
         array << QJsonObject{{u"name"_s, install.name},
                              {u"prefix"_s, install.prefix},

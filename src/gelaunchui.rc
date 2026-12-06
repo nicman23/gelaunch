@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<gui name="gelaunch" version="3"
+<gui name="gelaunch" version="4"
      xmlns="http://www.kde.org/standards/kxmlgui/1.0"
      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
      xsi:schemaLocation="http://www.kde.org/standards/kxmlgui/1.0 http://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
@@ -15,6 +15,7 @@
       <Action name="run"/>
       <Action name="launch_options"/>
       <Action name="enhancements"/>
+      <Action name="add_amethyst"/>
       <Action name="open_location"/>
       <Action name="remove_app"/>
     </Menu>
@@ -48,6 +49,7 @@
     <Action name="run"/>
     <Action name="launch_options"/>
     <Action name="enhancements"/>
+    <Action name="add_amethyst"/>
     <Action name="open_location"/>
     <Action name="remove_app"/>
   </Menu>

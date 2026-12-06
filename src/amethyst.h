@@ -6,12 +6,34 @@
 
 #include "launcher.h"
 
+#include <optional>
+
 namespace Amethyst
 {
 
+/// A game Amethyst supports (one of its src/Games handlers).
+struct Game {
+    QString id; ///< e.g. cyberpunk_2077
+    QString name;
+    QStringList exes; ///< executable paths relative to the game root (exe_name, exe_name_alts)
+};
+
 /// Installs or updates the bundled plugin in $XDG_CONFIG_HOME/AmethystModManager/Plugins/gelaunch.
-void installPlugin();
-/// Rewrites <dataDir>/amethyst.json, the entries the plugin hands to Amethyst.
+/// force: also when Amethyst has not created its config folder yet (an AppImage never started).
+void installPlugin(bool force = false);
+/// Rewrites <dataDir>/amethyst.json: the programs added to Amethyst, as the plugin hands them over.
 void writeLibrary(const QList<Launcher::Install> &installs);
+
+/// Shallow sparse clone of Amethyst's src/Games into the cache (Amethyst may be an AppImage).
+Launcher::Command fetchGamesCommand();
+/// The cached game list is less than a day old.
+bool gamesFresh();
+/// Amethyst's games from the cache, by name; empty before the first fetch.
+QList<Game> knownGames();
+/// The game a program is, from its exe (relative paths match the end of it, or exist in gameFolder).
+/// root receives the game's installation root.
+std::optional<Game> detect(const QList<Game> &games, const QString &exe, const QString &gameFolder, QString *root = nullptr);
+/// The real exe of a program (.lnk resolved).
+QString programExe(const Launcher::Install &install, const Launcher::App &app);
 
 }

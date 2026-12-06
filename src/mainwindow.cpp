@@ -179,6 +179,7 @@ void MainWindow::setupActions()
     add(u"remove_install"_s, i18n("Remove &Install…"), u"edit-delete"_s, &MainWindow::removeInstall);
 
     add(u"install_environment"_s, i18n("&Environment…"), u"code-variable"_s, &MainWindow::editInstallEnvironment);
+    add(u"add_amethyst"_s, i18n("Add to &Amethyst…"), u"applications-games"_s, &MainWindow::addToAmethyst);
     add(u"enhancements"_s, i18n("En&hancements…"), u"games-config-options"_s, &MainWindow::editEnhancements);
     add(u"move_prefix"_s, i18n("Mo&ve Prefix…"), u"folder-move"_s, &MainWindow::movePrefix);
     add(u"prefixes_folder"_s, i18n("&Prefixes Folder…"), u"folder"_s, &MainWindow::changePrefixesDir);
@@ -387,7 +388,7 @@ void MainWindow::updateActions()
     const auto sel = selection();
     const bool app = sel && sel->app >= 0;
     const bool install = sel && sel->app < 0;
-    for (const QString &name : {u"run"_s, u"launch_options"_s, u"enhancements"_s, u"open_location"_s, u"remove_app"_s}) {
+    for (const QString &name : {u"run"_s, u"launch_options"_s, u"enhancements"_s, u"add_amethyst"_s, u"open_location"_s, u"remove_app"_s}) {
         actionCollection()->action(name)->setEnabled(app);
     }
     for (const QString &name : {u"install_environment"_s,
@@ -700,7 +701,7 @@ void MainWindow::addApps(const QString &prefix, const Choice &choice)
     }
     for (const QString &target : choice.targets) {
         const QString name = QFileInfo(target).completeBaseName();
-        const Launcher::App app{name, target, newId(prefix, name), {}, {}};
+        const Launcher::App app{name, target, newId(prefix, name), {}, {}, {}};
         const bool hasIcon = Icons::extract(prefix, target, app.id);
         if (choice.addToMenu) {
             const bool ok = Launcher::writeDesktopFile(app, install->name, QCoreApplication::applicationFilePath());
@@ -983,6 +984,84 @@ void MainWindow::editEnhancements()
                 i18n("Downloading ReShade failed."));
         }
     }
+}
+
+void MainWindow::addToAmethyst()
+{
+    const auto sel = selection();
+    if (!sel || sel->app < 0) {
+        return;
+    }
+    // Amethyst's game list comes from its git repository (it may be an AppImage); refreshed at most daily.
+    if (!Amethyst::gamesFresh() && !m_amethystFetchTried) {
+        m_amethystFetchTried = true;
+        statusBar()->showMessage(i18n("Fetching Amethyst's game list…"));
+        spawn(
+            Amethyst::fetchGamesCommand(),
+            Output::Background,
+            [this](int) {
+                addToAmethyst(); // with the fresh list, or the cached one if offline
+            },
+            i18n("Could not fetch Amethyst's game list."));
+        return;
+    }
+    const QList<Amethyst::Game> games = Amethyst::knownGames();
+    if (games.isEmpty()) {
+        KMessageBox::error(this, i18n("Amethyst's game list is not available. Check the network connection and try again."));
+        m_amethystFetchTried = false;
+        return;
+    }
+
+    const Launcher::Install install = m_installs.at(sel->install);
+    const Launcher::App app = install.apps.at(sel->app);
+    const QString exe = Amethyst::programExe(install, app);
+    const auto detected = exe.isEmpty() ? std::nullopt : Amethyst::detect(games, exe, Launcher::gameFolder(install.prefix, exe));
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(i18n("Add to Amethyst"));
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(
+        new QLabel(detected ? i18n("%1 is %2 for Amethyst Mod Manager:", app.name, detected->name) : i18n("Amethyst game for %1 (not detected):", app.name),
+                   &dialog));
+    auto *combo = new QComboBox(&dialog);
+    combo->setPlaceholderText(i18n("Choose a game"));
+    for (const Amethyst::Game &game : games) {
+        combo->addItem(detected && detected->id == game.id ? i18n("%1 (detected)", game.name) : game.name, game.id);
+    }
+    const QString preset = !app.amethystGame.isEmpty() ? app.amethystGame : detected ? detected->id : QString();
+    combo->setCurrentIndex(combo->findData(preset)); // -1 shows the placeholder
+    layout->addWidget(combo);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    buttons->button(QDialogButtonBox::Ok)->setText(app.amethystGame.isEmpty() ? i18n("Add") : i18n("Save"));
+    QPushButton *remove = nullptr;
+    if (!app.amethystGame.isEmpty()) {
+        remove = buttons->addButton(i18n("Remove from Amethyst"), QDialogButtonBox::DestructiveRole);
+        connect(remove, &QPushButton::clicked, &dialog, [&dialog] {
+            dialog.done(2);
+        });
+    }
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.resize(480, dialog.sizeHint().height());
+    const int result = dialog.exec();
+    if (result == QDialog::Rejected || (result == QDialog::Accepted && combo->currentIndex() < 0)) {
+        return;
+    }
+    const QString chosen = result == 2 ? QString() : combo->currentData().toString();
+
+    if (Launcher::Install *current = findInstall(install.prefix)) { // re-found: the dialog ran the event loop
+        for (Launcher::App &a : current->apps) {
+            if (a.id == app.id) {
+                a.amethystGame = chosen;
+            }
+        }
+    }
+    Amethyst::installPlugin(true); // also before an Amethyst AppImage has run once
+    store(); // rewrites the library the plugin reads
+    statusBar()->showMessage(chosen.isEmpty() ? i18n("Removed %1 from Amethyst.", app.name)
+                                              : i18n("Added %1 to Amethyst: restart Amethyst, then pick its gelaunch install there.", app.name),
+                             10000);
 }
 
 void MainWindow::editGlobalEnvironment()

@@ -17,6 +17,7 @@ struct App {
     QString id; ///< for `gelaunch --run <id>` and the .desktop file name
     QString options; ///< Steam-style launch options, e.g. "VAR=1 %command% -arg"
     QMap<QString, QString> enhancements; ///< Option::key -> chosen value; absent = default
+    QString amethystGame; ///< Amethyst game id when added to Amethyst Mod Manager, else empty
 };
 
 /// A typed per-app option from GE-Proton's README (plus MangoHud and GameMode).

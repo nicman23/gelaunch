@@ -9,7 +9,7 @@ license=(unknown)
 depends=(
   qt6-base kconfigwidgets kcoreaddons ki18n kwidgetsaddons kxmlgui
   # used at runtime by the GE-Proton updater and by proton itself
-  bash coreutils curl jq tar python libarchive 7zip  # bsdtar unpacks the ReShade setup, 7z adopted archives
+  bash coreutils curl jq tar python libarchive 7zip git  # bsdtar: ReShade setup, 7z: adopted archives, git: Amethyst's game list
 )
 optdepends=('cabextract: Winetricks components' 'unzip: Winetricks components' 'gamemode: GameMode enhancement' 'mangohud: MangoHud enhancement' 'lib32-mangohud: MangoHud in 32-bit games')
 makedepends=(cmake extra-cmake-modules ninja)
