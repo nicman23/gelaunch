@@ -5,8 +5,14 @@
   "version": "0.1.0",
   "author": "gelaunch",
   "description": "Games installed with gelaunch, in their GE-Proton prefixes. Installed and kept up to date by gelaunch.",
+  "entrypoint": "provider.py",
+  "methods": [],
   "show_in_menu": false,
   "launcher_providers": [
-    {"id": "library", "label": "gelaunch", "entrypoint": "provider.py"}
+    {
+      "id": "library",
+      "label": "gelaunch",
+      "entrypoint": "provider.py"
+    }
   ]
 }
