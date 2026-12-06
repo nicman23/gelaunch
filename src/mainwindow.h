@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "dialogs.h"
 #include "launcher.h"
 
 #include <KXmlGuiWindow>
@@ -26,8 +27,6 @@ public:
     /// First launch: ask where prefixes should go (defaults to Launcher::defaultPrefixesDir()).
     void ensurePrefixesDir();
     void changePrefixesDir();
-    /// Picks a folder from the prefixes folder, the default and the Steam libraries (or any other); exclude is left out.
-    std::optional<QString> chooseLocation(const QString &title, const QString &text, const QString &exclude = {});
 
 protected:
     bool queryClose() override;
@@ -39,11 +38,6 @@ private:
         int install;
         int app; ///< -1 for the install row itself
         bool single = false; ///< a one-program install: its row is both the program and the prefix
-    };
-    struct Choice {
-        QStringList targets;
-        bool addToMenu = false;
-        bool addToSteam = false;
     };
 
     void setupActions();
@@ -74,8 +68,7 @@ private:
 
     /// Offers new .lnk files (and with programsFolder, the .exe files in it) as programs.
     void scanShortcuts(const QString &prefix, const QString &programsFolder = {});
-    std::optional<Choice> chooseApps(const QString &installName, const QStringList &candidates);
-    void addApps(const QString &prefix, const Choice &choice);
+    void addApps(const QString &prefix, const Dialogs::AppChoice &choice);
     void removeShortcuts(const Launcher::App &app); ///< .desktop entry and Steam shortcut
 
     void run();
@@ -87,7 +80,6 @@ private:
     void editEnhancements();
     void addToAmethyst();
     void chooseAmethyst(); ///< which Amethyst (AppImage or CLI) to configure games in
-    std::optional<QStringList> editEnvironment(const QString &title, const QString &description, const QStringList &lines);
     void runInPrefix();
     void rescan();
     void winetricks();
