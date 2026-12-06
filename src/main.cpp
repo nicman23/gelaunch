@@ -32,7 +32,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     KLocalizedString::setApplicationDomain("gelaunch");
 
-    KAboutData about(u"gelaunch"_s, i18n("gelaunch"), u"1.0.0"_s, i18n("Install and run Windows games with the latest GE-Proton"), KAboutLicense::Unknown);
+    KAboutData about(u"gelaunch"_s, i18n("gelaunch"), u"1.0.1"_s, i18n("Install and run Windows games with the latest GE-Proton"), KAboutLicense::Unknown);
     about.setDesktopFileName(u"gelaunch"_s);
     KAboutData::setApplicationData(about);
     QApplication::setWindowIcon(QIcon::fromTheme(u"application-x-ms-dos-executable"_s));
