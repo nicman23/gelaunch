@@ -36,6 +36,7 @@ private:
     struct Selection {
         int install;
         int app; ///< -1 for the install row itself
+        bool single = false; ///< a one-program install: its row is both the program and the prefix
     };
     struct Choice {
         QStringList targets;

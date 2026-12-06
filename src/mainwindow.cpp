@@ -57,6 +57,7 @@ namespace
 {
 constexpr int InstallRole = Qt::UserRole;
 constexpr int AppRole = Qt::UserRole + 1;
+constexpr int SingleRole = Qt::UserRole + 2; // one-program install: the row is program and prefix
 
 QIcon programIcon()
 {
@@ -107,7 +108,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_tree->setIconSize({32, 32});
     m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_tree, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item) {
-        if (item->parent()) {
+        if (item->parent() || item->data(0, SingleRole).toBool()) {
             run();
         }
     });
@@ -118,7 +119,7 @@ MainWindow::MainWindow(QWidget *parent)
             return;
         }
         // A program row gets the program's actions, an install row the prefix's.
-        const QString container = item->parent() ? u"app_context"_s : u"install_context"_s;
+        const QString container = item->parent() ? u"app_context"_s : item->data(0, SingleRole).toBool() ? u"single_context"_s : u"install_context"_s;
         if (auto *menu = qobject_cast<QMenu *>(factory()->container(container, this))) {
             menu->exec(m_tree->viewport()->mapToGlobal(pos));
         }
@@ -358,6 +359,15 @@ void MainWindow::refresh()
         top->setToolTip(0, install.prefix);
         top->setData(0, InstallRole, i);
         top->setData(0, AppRole, -1);
+        if (install.apps.size() == 1) { // one program: a single row that is both the program and the prefix
+            top->setData(0, AppRole, 0);
+            top->setData(0, SingleRole, true);
+            top->setToolTip(0, install.apps.first().target + u'\n' + install.prefix);
+            if (!QFile::exists(firstIcon)) {
+                top->setIcon(0, programIcon());
+            }
+            continue;
+        }
         QFont font = top->font(0);
         font.setBold(true);
         top->setFont(0, font);
@@ -388,7 +398,7 @@ void MainWindow::updateActions()
 {
     const auto sel = selection();
     const bool app = sel && sel->app >= 0;
-    const bool install = sel && sel->app < 0;
+    const bool install = sel && (sel->app < 0 || sel->single);
     for (const QString &name : {u"run"_s, u"launch_options"_s, u"enhancements"_s, u"add_amethyst"_s, u"open_location"_s, u"remove_app"_s}) {
         actionCollection()->action(name)->setEnabled(app);
     }
@@ -418,7 +428,7 @@ std::optional<MainWindow::Selection> MainWindow::selection() const
     if (!item) {
         return std::nullopt;
     }
-    return Selection{item->data(0, InstallRole).toInt(), item->data(0, AppRole).toInt()};
+    return Selection{item->data(0, InstallRole).toInt(), item->data(0, AppRole).toInt(), item->data(0, SingleRole).toBool()};
 }
 
 Launcher::Install *MainWindow::findInstall(const QString &prefix)
@@ -1318,8 +1328,8 @@ void MainWindow::addExisting()
 
 void MainWindow::remove()
 {
-    if (const auto sel = selection(); sel && sel->app >= 0) {
-        removeApp();
+    if (const auto sel = selection(); sel && sel->app >= 0 && !sel->single) {
+        removeApp(); // a one-program row removes the whole install instead of leaving it empty
     } else {
         removeInstall();
     }
