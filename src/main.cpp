@@ -40,6 +40,7 @@ int main(int argc, char **argv)
     QCommandLineParser parser;
     about.setupCommandLine(&parser);
     parser.addOption({u"run"_s, i18n("Launch a program by its id, without a window."), u"id"_s});
+    parser.addOption({u"adopt"_s, i18n("Adopt a game from this archive (zip, rar, 7z, tar)."), u"archive"_s});
     parser.addPositionalArgument(u"installer"_s, i18n("A Windows installer to run in a new prefix."), u"[installer]"_s);
     parser.process(app);
     about.processCommandLine(&parser);
@@ -51,7 +52,12 @@ int main(int argc, char **argv)
         window->show();
     }
     window->ensurePrefixesDir();
-    if (!parser.positionalArguments().isEmpty()) {
+    if (parser.isSet(u"adopt"_s)) { // Dolphin's "Adopt with gelaunch" action
+        const QString archive = QFileInfo(parser.value(u"adopt"_s)).absoluteFilePath();
+        QTimer::singleShot(0, window, [window, archive] {
+            window->adopt(archive);
+        });
+    } else if (!parser.positionalArguments().isEmpty()) {
         const QString installer = QFileInfo(parser.positionalArguments().constFirst()).absoluteFilePath();
         QTimer::singleShot(0, window, [window, installer] {
             window->install(installer);

@@ -27,6 +27,8 @@ target_link_libraries(gelaunch PRIVATE gelaunch_core Qt6::Widgets KF6::ConfigWid
 
 install(TARGETS gelaunch ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(FILES gelaunch.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+# Dolphin "Adopt with gelaunch" action for archives: a service menu, never a default handler.
+install(FILES gelaunch-adopt.desktop DESTINATION ${KDE_INSTALL_DATADIR}/kio/servicemenus)
 
 
 file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES src/*.cpp src/*.h)

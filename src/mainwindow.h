@@ -21,6 +21,8 @@ public:
 
     /// Runs an installer in a new prefix, then offers its shortcuts. An empty path asks for a file.
     void install(const QString &installer = {});
+    /// A game from an archive instead of an installer; an empty path asks for one.
+    void adopt(const QString &archive = {});
     /// First launch: ask where prefixes should go (defaults to Launcher::defaultPrefixesDir()).
     void ensurePrefixesDir();
     void changePrefixesDir();
@@ -95,7 +97,6 @@ private:
     void killWine();
     void movePrefix();
     void addExisting();
-    void adopt(const QString &archive = {}); ///< a game from an archive instead of an installer; empty asks for one
     void remove(); ///< whatever is selected
     void removeApp();
     void removeInstall();
