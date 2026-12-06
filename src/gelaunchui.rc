@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gui name="gelaunch" version="2"
+     xmlns="http://www.kde.org/standards/kxmlgui/1.0"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://www.kde.org/standards/kxmlgui/1.0 http://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
+  <MenuBar>
+    <Menu name="file">
+      <Action name="install"/>
+      <Action name="add_existing"/>
+      <Action name="open_games_folder"/>
+    </Menu>
+    <Menu name="game">
+      <text>&amp;Game</text>
+      <Action name="run"/>
+      <Action name="launch_options"/>
+      <Action name="enhancements"/>
+      <Action name="open_location"/>
+      <Action name="remove_app"/>
+    </Menu>
+    <Menu name="prefix">
+      <text>&amp;Prefix</text>
+      <Action name="install_environment"/>
+      <Action name="run_in_prefix"/>
+      <Action name="rescan"/>
+      <Action name="winetricks"/>
+      <Action name="winecfg"/>
+      <Action name="open_drive_c"/>
+      <Action name="move_prefix"/>
+      <Action name="kill_wine"/>
+      <Action name="remove_install"/>
+    </Menu>
+    <Menu name="settings">
+      <Action name="update_proton"/>
+      <Action name="prefixes_folder"/>
+      <Action name="global_environment"/>
+    </Menu>
+  </MenuBar>
+  <ToolBar name="mainToolBar">
+    <text>Main Toolbar</text>
+    <Action name="install"/>
+    <Action name="run"/>
+    <Action name="run_in_prefix"/>
+    <Action name="remove"/>
+  </ToolBar>
+  <Menu name="app_context">
+    <Action name="run"/>
+    <Action name="launch_options"/>
+    <Action name="enhancements"/>
+    <Action name="open_location"/>
+    <Action name="remove_app"/>
+  </Menu>
+  <Menu name="install_context">
+    <Action name="install_environment"/>
+    <Action name="run_in_prefix"/>
+    <Action name="rescan"/>
+    <Action name="winetricks"/>
+    <Action name="winecfg"/>
+    <Action name="open_drive_c"/>
+    <Action name="move_prefix"/>
+    <Action name="kill_wine"/>
+    <Action name="remove_install"/>
+  </Menu>
+</gui>

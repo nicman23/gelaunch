@@ -1,0 +1,27 @@
+# Local package: builds the checkout two levels up. It lives here, not next to src/, because a plain
+# `makepkg` deletes the src/ folder beside its PKGBUILD (it is makepkg's own working folder).
+pkgname=gelaunch
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Small, transparent launcher for Windows installers (GOG etc.) on the latest GE-Proton"
+arch=(x86_64)
+license=(unknown)
+depends=(
+  qt6-base kconfigwidgets kcoreaddons ki18n kwidgetsaddons kxmlgui
+  # used at runtime by the GE-Proton updater and by proton itself
+  bash coreutils curl jq tar python libarchive  # libarchive: bsdtar unpacks the ReShade setup
+)
+optdepends=('cabextract: Winetricks components' 'unzip: Winetricks components' 'gamemode: GameMode enhancement' 'mangohud: MangoHud enhancement' 'lib32-mangohud: MangoHud in 32-bit games')
+makedepends=(cmake extra-cmake-modules ninja)
+
+build() {
+  cmake -S "$startdir/../.." -B build -G Ninja \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

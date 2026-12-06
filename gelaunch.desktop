@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=gelaunch
+GenericName=Windows Game Launcher
+Comment=Install and run Windows games with the latest GE-Proton
+Exec=gelaunch %f
+Icon=application-x-ms-dos-executable
+Terminal=false
+Categories=Game;
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;
