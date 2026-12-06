@@ -278,11 +278,45 @@ QString gameRoot(const Launcher::Install &install, const Launcher::App &app, con
     return root;
 }
 
+DesktopEntry desktopEntry()
+{
+    // Amethyst writes its own launcher entry, with the AppImage in Exec= and its version in Version=.
+    const QStringList found = QStandardPaths::locateAll(QStandardPaths::ApplicationsLocation, u"amethyst-mod-manager.desktop"_s, QStandardPaths::LocateFile);
+    for (const QString &path : found) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        DesktopEntry entry;
+        bool inMain = false;
+        while (!file.atEnd()) {
+            const QString line = QString::fromUtf8(file.readLine()).trimmed();
+            if (line.startsWith(u'[')) {
+                inMain = line == u"[Desktop Entry]"_s;
+            } else if (inMain && line.startsWith(u"Exec="_s)) {
+                // first word of Exec, without quotes or field codes such as %U
+                const QString exec = line.mid(5).trimmed();
+                entry.command = exec.startsWith(u'"') ? exec.mid(1, exec.indexOf(u'"', 1) - 1) : exec.section(u' ', 0, 0);
+            } else if (inMain && line.startsWith(u"Version="_s)) {
+                entry.version = line.mid(8).trimmed();
+            }
+        }
+        if (!entry.command.isEmpty()) {
+            log(u"command: %1 says %2 (version %3)"_s.arg(path, entry.command, entry.version.isEmpty() ? u"unknown"_s : entry.version));
+            return entry;
+        }
+    }
+    return {};
+}
+
 QString command()
 {
     const QString saved = KSharedConfig::openConfig()->group(u"Amethyst"_s).readEntry(u"Command"_s, QString());
     if (!saved.isEmpty() && QFileInfo(saved).isExecutable()) {
         return saved;
+    }
+    if (const DesktopEntry entry = desktopEntry(); !entry.command.isEmpty() && QFileInfo(entry.command).isExecutable()) {
+        return entry.command;
     }
     if (const QString cli = QStandardPaths::findExecutable(u"amethyst-mod-manager-cli"_s); !cli.isEmpty()) {
         return cli;

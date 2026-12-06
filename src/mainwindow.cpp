@@ -48,6 +48,7 @@
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QVersionNumber>
 
 #include <memory>
 
@@ -1092,6 +1093,20 @@ void MainWindow::addToAmethyst()
             return;
         }
         Amethyst::setCommand(amethyst);
+    }
+    // Its desktop entry tells the version; headless mode and plugins need 2.6.0.
+    if (const Amethyst::DesktopEntry entry = Amethyst::desktopEntry(); entry.command == amethyst && !entry.version.isEmpty()) {
+        const QVersionNumber version = QVersionNumber::fromString(entry.version);
+        if (!version.isNull() && version < QVersionNumber::fromString(QLatin1StringView(Amethyst::minimumVersion))) {
+            Amethyst::log(u"configure: Amethyst %1 is older than %2, not configuring"_s.arg(entry.version, QLatin1StringView(Amethyst::minimumVersion)));
+            KMessageBox::error(this,
+                               i18n("Amethyst %1 is too old: configuring games from gelaunch needs Amethyst %2 or newer. "
+                                    "%3 was added to its library and can be picked in Amethyst after updating it.",
+                                    entry.version,
+                                    QLatin1StringView(Amethyst::minimumVersion),
+                                    app.name));
+            return;
+        }
     }
     const QString root = Amethyst::gameRoot(install, app, exe, games);
     Amethyst::log(

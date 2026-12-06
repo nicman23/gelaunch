@@ -10,13 +10,16 @@ unusable) is set aside as paths.json.gelaunch-backup and set up again. Logs ever
 
 import json
 import os
+import queue
 import subprocess
 import sys
+import threading
 import time
 
 amethyst, game, game_path, prefix_path, entry_id, staging_path = sys.argv[1:7]
 PROVIDER = "gelaunch/library"
 FINAL = {"succeeded", "failed", "cancelled", "interrupted"}
+TIMEOUT = 60  # seconds to wait for any single answer
 
 
 def log(message):
@@ -26,6 +29,16 @@ def log(message):
 log(f"starting {amethyst} headless --stdio")
 service = subprocess.Popen([amethyst, "headless", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 last_id = 0
+lines = queue.Queue()  # Amethyst's stdout, read by a thread so waiting for an answer can time out
+
+
+def read_output():
+    for line in service.stdout:
+        lines.put(line)
+    lines.put("")  # end of output
+
+
+threading.Thread(target=read_output, daemon=True).start()
 
 
 def call(method, quiet=False, **params):
@@ -38,7 +51,13 @@ def call(method, quiet=False, **params):
     service.stdin.write(json.dumps(request) + "\n")
     service.stdin.flush()
     while True:
-        line = service.stdout.readline()
+        try:
+            line = lines.get(timeout=TIMEOUT)
+        except queue.Empty:
+            # An Amethyst without headless mode (before 2.6.0) may open its window and never answer.
+            log(f"no answer to {method} within {TIMEOUT} s; headless mode needs Amethyst 2.6.0 or newer")
+            service.kill()
+            sys.exit(1)
         if not line:
             log(f"Amethyst exited (code {service.wait()}) before answering {method}")
             sys.exit(1)

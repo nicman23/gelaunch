@@ -35,7 +35,15 @@ QList<Game> knownGames();
 std::optional<Game> detect(const QList<Game> &games, const QString &exe, const QString &gameFolder, QString *root = nullptr);
 /// The installation root the chosen game's handler expects (else gelaunch's game-folder guess).
 QString gameRoot(const Launcher::Install &install, const Launcher::App &app, const QString &exe, const QList<Game> &games);
-/// Amethyst to run in headless mode: the saved choice, amethyst-mod-manager-cli on PATH, or an
+/// Amethyst's own amethyst-mod-manager.desktop: its Exec program and Version (empty when not found).
+struct DesktopEntry {
+    QString command;
+    QString version;
+};
+DesktopEntry desktopEntry();
+/// Headless mode and plugins arrived in Amethyst 2.6.0.
+inline constexpr auto minimumVersion = "2.6.0";
+/// Amethyst to run in headless mode: the saved choice, the Exec of its desktop entry, amethyst-mod-manager-cli on PATH, or an
 /// executable *Amethyst*.AppImage in the usual folders; empty when none is found.
 QString command();
 void setCommand(const QString &path);
