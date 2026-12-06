@@ -176,7 +176,7 @@ void MainWindow::setupActions()
     add(u"open_location"_s, i18n("Open &File Location"), u"document-open-folder"_s, &MainWindow::openFileLocation);
     add(u"kill_wine"_s, i18n("&Kill Wine Processes"), u"process-stop"_s, &MainWindow::killWine);
     ac->setDefaultShortcut(add(u"remove"_s, i18n("Re&move…"), u"edit-delete"_s, &MainWindow::remove), QKeySequence::Delete);
-    add(u"remove_app"_s, i18n("Remove &Program"), u"list-remove"_s, &MainWindow::removeApp);
+    add(u"remove_app"_s, i18n("Remove &Shortcut"), u"list-remove"_s, &MainWindow::removeApp);
     add(u"remove_install"_s, i18n("Remove &Install…"), u"edit-delete"_s, &MainWindow::removeInstall);
 
     add(u"install_environment"_s, i18n("&Environment…"), u"code-variable"_s, &MainWindow::editInstallEnvironment);
