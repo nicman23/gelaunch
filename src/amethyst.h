@@ -33,6 +33,8 @@ QList<Game> knownGames();
 /// The game a program is, from its exe (relative paths match the end of it, or exist in gameFolder).
 /// root receives the game's installation root.
 std::optional<Game> detect(const QList<Game> &games, const QString &exe, const QString &gameFolder, QString *root = nullptr);
+/// One line to stdout, prefixed \"gelaunch: amethyst:\": what is written where.
+void log(const QString &message);
 /// The real exe of a program (.lnk resolved).
 QString programExe(const Launcher::Install &install, const Launcher::App &app);
 

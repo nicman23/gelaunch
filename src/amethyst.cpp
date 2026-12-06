@@ -15,7 +15,15 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 
+#include <cstdio>
+
 using namespace Qt::StringLiterals;
+
+namespace Amethyst
+{
+void log(const QString &message);
+}
+using Amethyst::log;
 
 namespace
 {
@@ -85,35 +93,47 @@ QJsonObject entry(const Launcher::Install &install, const Launcher::App &app, co
 namespace Amethyst
 {
 
+void log(const QString &message)
+{
+    std::fprintf(stdout, "gelaunch: amethyst: %s\n", qPrintable(message));
+    std::fflush(stdout);
+}
+
 void installPlugin(bool force)
 {
     if (!force && !amethystUsed()) {
+        log(u"plugin: not installing, %1 does not exist (Amethyst not used yet)"_s.arg(amethystConfig()));
         return;
     }
     const QString dir = amethystConfig() + u"/Plugins/gelaunch"_s;
-    QDir().mkpath(dir);
+    log(u"plugin: %1 into %2"_s.arg(force ? u"installing (forced)"_s : u"installing"_s, dir));
+    if (!QDir().mkpath(dir)) {
+        log(u"plugin: could not create %1"_s.arg(dir));
+        return;
+    }
     for (const QString &name : {u"plugin.json"_s, u"provider.py"_s}) {
         QFile bundled(u":/amethyst/"_s + name);
         if (!bundled.open(QIODevice::ReadOnly)) {
+            log(u"plugin: bundled %1 is missing from the gelaunch binary"_s.arg(name));
             continue;
         }
         const QByteArray content = bundled.readAll();
         QFile current(dir + u'/' + name);
         if (current.open(QIODevice::ReadOnly) && current.readAll() == content) {
-            continue; // up to date
+            log(u"plugin: %1 up to date"_s.arg(current.fileName()));
+            continue;
         }
         current.close();
         QSaveFile file(dir + u'/' + name);
-        if (file.open(QIODevice::WriteOnly)) {
-            file.write(content);
-            file.commit();
-        }
+        const bool ok = file.open(QIODevice::WriteOnly) && file.write(content) == content.size() && file.commit();
+        log(ok ? u"plugin: wrote %1"_s.arg(file.fileName()) : u"plugin: could not write %1: %2"_s.arg(file.fileName(), file.errorString()));
     }
 }
 
 void writeLibrary(const QList<Launcher::Install> &installs)
 {
     if (!amethystUsed()) {
+        log(u"library: not writing, %1 does not exist"_s.arg(amethystConfig()));
         return;
     }
     const QList<Game> games = knownGames();
@@ -124,16 +144,28 @@ void writeLibrary(const QList<Launcher::Install> &installs)
                 continue; // only programs the user added to Amethyst
             }
             const QString exe = programExe(install, app);
-            if (!exe.isEmpty() && QFileInfo(exe).isFile()) {
-                entries << entry(install, app, exe, games);
+            if (exe.isEmpty() || !QFileInfo(exe).isFile()) {
+                log(u"library: skipping %1 (%2): its exe could not be resolved from %3 (got \"%4\")"_s.arg(app.name, app.amethystGame, app.target, exe));
+                continue;
             }
+            const QJsonObject object = entry(install, app, exe, games);
+            log(u"library: entry %1 \"%2\" game_id=%3 game_path=%4 executable=%5 prefix_path=%6 runner=%7 launch_options=%8"_s.arg(
+                object[u"id"].toString(),
+                object[u"name"].toString(),
+                object[u"game_id"].toString(),
+                object[u"game_path"].toString(),
+                object[u"executable"].toString(),
+                object[u"prefix_path"].toString(),
+                object[u"runner"].toObject()[u"path"].toString(),
+                object[u"launch_options"].toString()));
+            entries << object;
         }
     }
     QSaveFile file(Launcher::dataDir() + u"/amethyst.json"_s);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(entries).toJson());
-        file.commit();
-    }
+    const QByteArray json = QJsonDocument(entries).toJson();
+    const bool ok = file.open(QIODevice::WriteOnly) && file.write(json) == json.size() && file.commit();
+    log(ok ? u"library: wrote %1 with %2 entr%3"_s.arg(file.fileName()).arg(entries.size()).arg(entries.size() == 1 ? u"y"_s : u"ies"_s)
+           : u"library: could not write %1: %2"_s.arg(file.fileName(), file.errorString()));
 }
 
 QString programExe(const Launcher::Install &install, const Launcher::App &app)
@@ -204,6 +236,7 @@ QList<Game> knownGames()
     std::sort(games.begin(), games.end(), [](const Game &a, const Game &b) {
         return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
     });
+    log(u"games: %1 from %2"_s.arg(games.size()).arg(gamesCache() + u"/src/Games"_s));
     return games;
 }
 

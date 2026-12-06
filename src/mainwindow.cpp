@@ -995,11 +995,14 @@ void MainWindow::addToAmethyst()
     // Amethyst's game list comes from its git repository (it may be an AppImage); refreshed at most daily.
     if (!Amethyst::gamesFresh() && !m_amethystFetchTried) {
         m_amethystFetchTried = true;
+        Amethyst::log(
+            u"games: fetching src/Games of https://github.com/ChrisDKN/Amethyst-Mod-Manager into %1"_s.arg(Amethyst::fetchGamesCommand().args.constLast()));
         statusBar()->showMessage(i18n("Fetching Amethyst's game list…"));
         spawn(
             Amethyst::fetchGamesCommand(),
             Output::Background,
-            [this](int) {
+            [this](int exitCode) {
+                Amethyst::log(u"games: fetch exited with %1"_s.arg(exitCode));
                 addToAmethyst(); // with the fresh list, or the cached one if offline
             },
             i18n("Could not fetch Amethyst's game list."));
@@ -1016,6 +1019,11 @@ void MainWindow::addToAmethyst()
     const Launcher::App app = install.apps.at(sel->app);
     const QString exe = Amethyst::programExe(install, app);
     const auto detected = exe.isEmpty() ? std::nullopt : Amethyst::detect(games, exe, Launcher::gameFolder(install.prefix, exe));
+    Amethyst::log(u"detect: %1: target=%2 exe=%3 game folder=%4 -> %5"_s.arg(app.name,
+                                                                             app.target,
+                                                                             exe.isEmpty() ? u"(not resolved)"_s : exe,
+                                                                             exe.isEmpty() ? QString() : Launcher::gameFolder(install.prefix, exe),
+                                                                             detected ? detected->id : u"(none)"_s));
 
     QDialog dialog(this);
     dialog.setWindowTitle(i18n("Add to Amethyst"));
@@ -1049,6 +1057,7 @@ void MainWindow::addToAmethyst()
         return;
     }
     const QString chosen = result == 2 ? QString() : combo->currentData().toString();
+    Amethyst::log(chosen.isEmpty() ? u"dialog: removing %1 from Amethyst"_s.arg(app.id) : u"dialog: %1 -> game %2"_s.arg(app.id, chosen));
 
     if (Launcher::Install *current = findInstall(install.prefix)) { // re-found: the dialog ran the event loop
         for (Launcher::App &a : current->apps) {
