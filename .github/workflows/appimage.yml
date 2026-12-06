@@ -1,0 +1,62 @@
+# Builds gelaunch as an AppImage: Arch Linux has Qt 6 and KDE Frameworks 6 packaged, linuxdeploy and its
+# Qt plugin bundle them. Every run uploads the AppImage as an artifact; a v* tag also publishes a release.
+name: AppImage
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # creating releases for tags
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git base-devel cmake ninja extra-cmake-modules \
+            qt6-base kconfig kconfigwidgets kcoreaddons ki18n kwidgetsaddons kxmlgui \
+            breeze-icons wget file patchelf desktop-file-utils github-cli
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+          cmake --build build
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+      - name: Package
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1 # no FUSE in the container
+          QMAKE: /usr/bin/qmake6
+          LDAI_OUTPUT: gelaunch-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}-x86_64.AppImage
+        run: |
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy-*.AppImage
+          # gelaunch.desktop uses the stock .exe icon; linuxdeploy needs that icon as a file
+          cp /usr/share/icons/breeze/mimetypes/64/application-x-ms-dos-executable.svg .
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+            --desktop-file AppDir/usr/share/applications/gelaunch.desktop \
+            --icon-file application-x-ms-dos-executable.svg \
+            --plugin qt --output appimage
+          ls -l "$LDAI_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gelaunch-appimage
+          path: gelaunch-*-x86_64.AppImage
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gh release create "${{ github.ref_name }}" gelaunch-*-x86_64.AppImage --title "gelaunch ${{ github.ref_name }}" --generate-notes
