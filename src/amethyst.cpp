@@ -319,7 +319,15 @@ Launcher::Command configureCommand(const QString &amethyst, const QString &gameI
         log(u"configure: bundled configure.py is missing from the gelaunch binary"_s);
     }
     return Launcher::Command{u"python3"_s,
-                             {u"-I"_s, u"-c"_s, QString::fromUtf8(script.readAll()), amethyst, gameId, gameRoot, prefix + u"/pfx"_s, entryId},
+                             {u"-I"_s,
+                              u"-c"_s,
+                              QString::fromUtf8(script.readAll()),
+                              amethyst,
+                              gameId,
+                              gameRoot,
+                              QString(prefix + u"/pfx"_s),
+                              entryId,
+                              QString(prefix + u"/amethyst"_s)}, // staging: the mods Amethyst manages for this game
                              {},
                              {}};
 }

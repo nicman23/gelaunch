@@ -1,6 +1,6 @@
 """Configure a game in Amethyst Mod Manager through its headless JSON-RPC API (docs/headless.md).
 
-Usage: configure.py <amethyst command> <game id> <game path> <prefix path> <launcher entry id>
+Usage: configure.py <amethyst command> <game id> <game path> <prefix path> <launcher entry id> <staging path>
 Runs `<amethyst> headless --stdio`, then: system.handshake, games.configure.start (first-time setup,
 never replaces an existing configuration), games.launcher.get and games.launcher.set.start with the
 gelaunch launcher provider. A game Amethyst already has paths for is changed with
@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-amethyst, game, game_path, prefix_path, entry_id = sys.argv[1:6]
+amethyst, game, game_path, prefix_path, entry_id, staging_path = sys.argv[1:7]
 PROVIDER = "gelaunch/library"
 FINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 
@@ -81,7 +81,10 @@ def error_name(error):
     return (error or {}).get("name") or ((error or {}).get("data") or {}).get("name")
 
 
-started, error = call("games.configure.start", game=game, game_path=game_path, prefix_path=prefix_path)
+# Staging (the mods Amethyst manages) inside the game's prefix folder: same filesystem as the game for
+# hard links, and Amethyst's default would otherwise create ~/Games/Amethyst.
+started, error = call("games.configure.start", game=game, game_path=game_path, prefix_path=prefix_path,
+                      staging_path=staging_path)
 job = {"state": "failed", "error": error} if error else wait(started)
 if job.get("state") != "succeeded":
     if error_name(job.get("error")) != "game_already_configured":
