@@ -4,10 +4,12 @@ Usage: configure.py <amethyst command> <game id> <game path> <prefix path> <laun
 Runs `<amethyst> headless --stdio`, then: system.handshake, games.configure.start (first-time setup,
 never replaces an existing configuration), games.launcher.get and games.launcher.set.start with the
 gelaunch launcher provider. A game Amethyst already has paths for is changed with
-games.reconfigure.plan/start instead. Logs every request and response to stdout.
+games.reconfigure.plan/start instead; a half-saved one that neither accepts (paths.json present but
+unusable) is set aside as paths.json.gelaunch-backup and set up again. Logs every request and response.
 """
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -94,12 +96,34 @@ if job.get("state") != "succeeded":
     targets = {"game": game, "profile": "default", "game_path": game_path, "prefix_path": prefix_path,
                "staging_path": staging_path}
     plan, error = call("games.reconfigure.plan", **targets)
-    if error:
+    if error_name(error) == "game_not_configured":
+        # Stuck half-way: a paths.json exists (so first-time setup refuses) but its game path or staging
+        # folder is unusable (so reconfigure refuses). Set that file aside (kept as a backup) and set up again.
+        name = (job.get("game") or {}).get("name") or game
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+        paths_file = os.path.join(base, "AmethystModManager", "games", name, "paths.json")
+        if not os.path.isfile(paths_file):
+            log(f"{paths_file} not found; cannot repair the saved configuration")
+            finish(1)
+        try:
+            with open(paths_file, encoding="utf-8") as saved:
+                log(f"unusable saved configuration {paths_file}: {saved.read()[:2000]}")
+        except OSError:
+            pass
+        os.replace(paths_file, paths_file + ".gelaunch-backup")
+        log(f"moved it to {paths_file}.gelaunch-backup; running first-time setup again")
+        started, error = call("games.configure.start", game=game, game_path=game_path, prefix_path=prefix_path,
+                              staging_path=staging_path)
+        if error or wait(started).get("state") != "succeeded":
+            finish(1)
+        plan = None
+    elif error:
         finish(1)
-    revision = (plan or {}).get("revision") or ((plan or {}).get("plan") or {}).get("revision")
-    started, error = call("games.reconfigure.start", revision=revision, confirm=True, migrate_staging=True, **targets)
-    if error or wait(started).get("state") != "succeeded":
-        finish(1)
+    if plan is not None:
+        revision = plan.get("revision") or (plan.get("plan") or {}).get("revision")
+        started, error = call("games.reconfigure.start", revision=revision, confirm=True, migrate_staging=True, **targets)
+        if error or wait(started).get("state") != "succeeded":
+            finish(1)
 
 launcher, error = call("games.launcher.get", game=game, profile="default")
 if error:
