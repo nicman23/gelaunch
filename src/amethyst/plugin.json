@@ -2,7 +2,7 @@
   "api_version": 1,
   "id": "gelaunch",
   "name": "gelaunch",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "author": "gelaunch",
   "description": "Games installed with gelaunch, in their GE-Proton prefixes. Installed and kept up to date by gelaunch.",
   "entrypoint": "provider.py",
