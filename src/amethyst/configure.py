@@ -3,7 +3,8 @@
 Usage: configure.py <amethyst command> <game id> <game path> <prefix path> <launcher entry id>
 Runs `<amethyst> headless --stdio`, then: system.handshake, games.configure.start (first-time setup,
 never replaces an existing configuration), games.launcher.get and games.launcher.set.start with the
-gelaunch launcher provider. Logs every request and response to stdout.
+gelaunch launcher provider. A game Amethyst already has paths for is changed with
+games.reconfigure.plan/start instead. Logs every request and response to stdout.
 """
 
 import json
@@ -76,11 +77,24 @@ _, error = call("system.handshake", protocol_version=1, client={"name": "gelaunc
 if error:
     finish(1)
 
+def error_name(error):
+    return (error or {}).get("name") or ((error or {}).get("data") or {}).get("name")
+
+
 started, error = call("games.configure.start", game=game, game_path=game_path, prefix_path=prefix_path)
-if error:
-    log("configure refused (an existing configuration is kept); still linking the gelaunch launcher")
-elif wait(started).get("state") != "succeeded":
-    finish(1)
+job = {"state": "failed", "error": error} if error else wait(started)
+if job.get("state") != "succeeded":
+    if error_name(job.get("error")) != "game_already_configured":
+        finish(1)
+    # Already set up in Amethyst: point its existing configuration at gelaunch's paths instead.
+    targets = {"game": game, "profile": "default", "game_path": game_path, "prefix_path": prefix_path}
+    plan, error = call("games.reconfigure.plan", **targets)
+    if error:
+        finish(1)
+    revision = (plan or {}).get("revision") or ((plan or {}).get("plan") or {}).get("revision")
+    started, error = call("games.reconfigure.start", revision=revision, confirm=True, **targets)
+    if error or wait(started).get("state") != "succeeded":
+        finish(1)
 
 launcher, error = call("games.launcher.get", game=game, profile="default")
 if error:
