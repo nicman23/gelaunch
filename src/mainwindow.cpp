@@ -1084,8 +1084,8 @@ void MainWindow::addToAmethyst()
         Amethyst::setCommand(amethyst);
     }
     const QString root = Amethyst::gameRoot(install, app, exe, games);
-    Amethyst::log(u"configure: %1 game=%2 game_path=%3 prefix_path=%4/pfx staging_path=%4/amethyst entry=%5"_s
-                      .arg(amethyst, chosen, root, install.prefix, app.id));
+    Amethyst::log(
+        u"configure: %1 game=%2 game_path=%3 prefix_path=%4/pfx staging_path=%4/amethyst entry=%5"_s.arg(amethyst, chosen, root, install.prefix, app.id));
     statusBar()->showMessage(i18n("Configuring %1 in Amethyst…", app.name));
     spawn(Amethyst::configureCommand(amethyst, chosen, root, install.prefix, app.id), Output::Terminal, [this, name = app.name](int exitCode) {
         Amethyst::log(u"configure: finished with %1"_s.arg(exitCode));

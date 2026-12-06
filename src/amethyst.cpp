@@ -50,11 +50,15 @@ QJsonObject entry(const Launcher::Install &install, const Launcher::App &app, co
 {
     const QString root = Amethyst::gameRoot(install, app, exe, games);
     const Launcher::Settings settings = Launcher::effectiveSettings(install.environment, app.enhancements);
-    // Amethyst runs the game itself with our Proton, so the environment and wrappers go into its
-    // %command% launch options; UMU_ID and Wayland have fields of their own.
+    // Amethyst runs the game itself with our Proton (python3 proton run), so the environment and wrappers
+    // go into its %command% launch options. Wayland has a field of its own. UMU_ID is repeated here although
+    // umu_id exists: Amethyst passes that as GAMEID, but GE-Proton only treats a game as non-Steam with
+    // UMU_ID set. Amethyst also drops STEAM_COMPAT_CLIENT_INSTALL_PATH, which gelaunch's own launch sets.
+    QMap<QString, QString> env = settings.env;
+    env.insert(u"STEAM_COMPAT_CLIENT_INSTALL_PATH"_s, Launcher::dataDir());
     QStringList assignments;
-    for (auto it = settings.env.cbegin(); it != settings.env.cend(); ++it) {
-        if (it.key() != u"UMU_ID"_s && it.key() != u"PROTON_ENABLE_WAYLAND"_s) {
+    for (auto it = env.cbegin(); it != env.cend(); ++it) {
+        if (it.key() != u"PROTON_ENABLE_WAYLAND"_s) {
             assignments << it.key() + u'=' + Launcher::shellQuote(it.value());
         }
     }
