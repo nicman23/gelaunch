@@ -22,6 +22,8 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDirIterator>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -31,6 +33,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
+#include <QMimeData>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
@@ -58,6 +61,24 @@ constexpr int AppRole = Qt::UserRole + 1;
 QIcon programIcon()
 {
     return QIcon::fromTheme(u"application-x-ms-dos-executable"_s);
+}
+
+enum class DropKind {
+    None,
+    Installer,
+    Archive,
+};
+
+// Dropped files: .exe/.msi/.bat are installers (never self-extracting archives here), the rest by extension.
+DropKind dropKind(const QUrl &url)
+{
+    static const QRegularExpression installer(u"\\.(exe|msi|bat)$"_s, QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression archive(u"\\.(zip|rar|7z|tar|tgz|txz|tzst|tar\\.(gz|xz|zst|bz2))$"_s, QRegularExpression::CaseInsensitiveOption);
+    if (!url.isLocalFile() || !QFileInfo(url.toLocalFile()).isFile()) {
+        return DropKind::None;
+    }
+    const QString path = url.toLocalFile();
+    return installer.match(path).hasMatch() ? DropKind::Installer : archive.match(path).hasMatch() ? DropKind::Archive : DropKind::None;
 }
 
 QString downloadsDir()
@@ -104,6 +125,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     setCentralWidget(m_tree);
+    setAcceptDrops(true); // installers and archives can be dropped on the window
 
     Amethyst::installPlugin(); // only when Amethyst Mod Manager is used
     Amethyst::writeLibrary(m_installs);
@@ -133,7 +155,9 @@ void MainWindow::setupActions()
                                    install();
                                }),
                            QKeySequence::Open);
-    add(u"adopt"_s, i18n("&Adopt Archive…"), u"archive-extract"_s, &MainWindow::adopt);
+    add(u"adopt"_s, i18n("&Adopt Archive…"), u"archive-extract"_s, [this] {
+        adopt();
+    });
     add(u"add_existing"_s, i18n("Add &Existing Program…"), u"list-add"_s, &MainWindow::addExisting);
     add(u"open_games_folder"_s, i18n("Open &Games Folder"), u"folder-games"_s, [this] {
         Launcher::syncGameLinks(m_installs);
@@ -276,6 +300,34 @@ void MainWindow::runInstaller(const QString &prefix, const QString &exe)
             scanShortcuts(prefix); // installers often exit non-zero even when they worked
         });
     });
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    const QList<QUrl> urls = event->mimeData()->urls();
+    if (std::any_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
+            return dropKind(url) != DropKind::None;
+        })) {
+        event->acceptProposedAction();
+    }
+}
+
+void MainWindow::dropEvent(QDropEvent *event)
+{
+    const QList<QUrl> urls = event->mimeData()->urls();
+    event->acceptProposedAction();
+    for (const QUrl &url : urls) {
+        switch (dropKind(url)) {
+        case DropKind::Installer:
+            install(url.toLocalFile());
+            break;
+        case DropKind::Archive:
+            adopt(url.toLocalFile());
+            break;
+        case DropKind::None:
+            break;
+        }
+    }
 }
 
 bool MainWindow::queryClose()
@@ -1086,12 +1138,14 @@ void MainWindow::movePrefix()
         i18n("Moving %1's prefix failed.", name));
 }
 
-void MainWindow::adopt()
+void MainWindow::adopt(const QString &picked)
 {
-    const QString archive = QFileDialog::getOpenFileName(this,
-                                                         i18n("Adopt Archive"),
-                                                         downloadsDir(),
-                                                         i18n("Archives (*.zip *.rar *.7z *.tar *.tar.gz *.tgz *.tar.xz *.tar.zst *.exe);;All files (*)"));
+    const QString archive = !picked.isEmpty()
+        ? picked
+        : QFileDialog::getOpenFileName(this,
+                                       i18n("Adopt Archive"),
+                                       downloadsDir(),
+                                       i18n("Archives (*.zip *.rar *.7z *.tar *.tar.gz *.tgz *.tar.xz *.tar.zst *.exe);;All files (*)"));
     if (archive.isEmpty()) {
         return;
     }

@@ -29,6 +29,8 @@ public:
 
 protected:
     bool queryClose() override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
 private:
     struct Selection {
@@ -90,7 +92,7 @@ private:
     void killWine();
     void movePrefix();
     void addExisting();
-    void adopt(); ///< a game from an archive instead of an installer
+    void adopt(const QString &archive = {}); ///< a game from an archive instead of an installer; empty asks for one
     void remove(); ///< whatever is selected
     void removeApp();
     void removeInstall();
