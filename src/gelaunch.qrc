@@ -6,5 +6,6 @@
   <qresource prefix="/amethyst">
     <file alias="plugin.json">amethyst/plugin.json</file>
     <file alias="provider.py">amethyst/provider.py</file>
+    <file alias="configure.py">amethyst/configure.py</file>
   </qresource>
 </RCC>

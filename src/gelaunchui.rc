@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<gui name="gelaunch" version="4"
+<gui name="gelaunch" version="5"
      xmlns="http://www.kde.org/standards/kxmlgui/1.0"
      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
      xsi:schemaLocation="http://www.kde.org/standards/kxmlgui/1.0 http://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
@@ -35,6 +35,7 @@
       <Action name="update_proton"/>
       <Action name="prefixes_folder"/>
       <Action name="global_environment"/>
+      <Action name="amethyst_location"/>
     </Menu>
   </MenuBar>
   <ToolBar name="mainToolBar">

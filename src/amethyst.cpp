@@ -3,6 +3,9 @@
 #include "amethyst.h"
 #include "icons.h"
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
@@ -45,13 +48,7 @@ bool amethystUsed()
 // One launcher-provider entry (see Amethyst's docs/manager-plugins.md, "Launcher providers").
 QJsonObject entry(const Launcher::Install &install, const Launcher::App &app, const QString &exe, const QList<Amethyst::Game> &games)
 {
-    // The installation root as Amethyst's handler sees it, when the chosen game matches; else gelaunch's own guess.
-    QString root = Launcher::gameFolder(install.prefix, exe);
-    for (const Amethyst::Game &game : games) {
-        if (game.id == app.amethystGame) {
-            Amethyst::detect({game}, exe, root, &root);
-        }
-    }
+    const QString root = Amethyst::gameRoot(install, app, exe, games);
     const Launcher::Settings settings = Launcher::effectiveSettings(install.environment, app.enhancements);
     // Amethyst runs the game itself with our Proton, so the environment and wrappers go into its
     // %command% launch options; UMU_ID and Wayland have fields of their own.
@@ -263,6 +260,68 @@ std::optional<Game> detect(const QList<Game> &games, const QString &exe, const Q
         }
     }
     return std::nullopt;
+}
+
+QString gameRoot(const Launcher::Install &install, const Launcher::App &app, const QString &exe, const QList<Game> &games)
+{
+    // The installation root as the chosen game's handler sees it; else gelaunch's own guess.
+    QString root = Launcher::gameFolder(install.prefix, exe);
+    for (const Game &game : games) {
+        if (game.id == app.amethystGame) {
+            detect({game}, exe, root, &root);
+        }
+    }
+    return root;
+}
+
+QString command()
+{
+    const QString saved = KSharedConfig::openConfig()->group(u"Amethyst"_s).readEntry(u"Command"_s, QString());
+    if (!saved.isEmpty() && QFileInfo(saved).isExecutable()) {
+        return saved;
+    }
+    if (const QString cli = QStandardPaths::findExecutable(u"amethyst-mod-manager-cli"_s); !cli.isEmpty()) {
+        return cli;
+    }
+    const QString home = QDir::homePath();
+    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    const QStringList dirs{QString(home + u"/Applications"_s),
+                           QString(home + u"/AppImages"_s),
+                           QString(home + u"/.local/bin"_s),
+                           downloads,
+                           QStandardPaths::writableLocation(QStandardPaths::DesktopLocation),
+                           home};
+    for (const QString &dir : dirs) {
+        const QFileInfoList found = QDir(dir).entryInfoList({u"*amethyst*.AppImage"_s, u"*Amethyst*.AppImage"_s}, QDir::Files, QDir::Time);
+        for (const QFileInfo &appImage : found) {
+            if (appImage.isExecutable()) {
+                log(u"command: found %1"_s.arg(appImage.filePath()));
+                return appImage.filePath();
+            }
+            log(u"command: %1 is not executable (chmod +x it)"_s.arg(appImage.filePath()));
+        }
+    }
+    return {};
+}
+
+void setCommand(const QString &path)
+{
+    KConfigGroup group = KSharedConfig::openConfig()->group(u"Amethyst"_s);
+    group.writeEntry(u"Command"_s, path);
+    group.sync();
+    log(u"command: saved %1"_s.arg(path));
+}
+
+Launcher::Command configureCommand(const QString &amethyst, const QString &gameId, const QString &gameRoot, const QString &prefix, const QString &entryId)
+{
+    QFile script(u":/amethyst/configure.py"_s);
+    if (!script.open(QIODevice::ReadOnly)) {
+        log(u"configure: bundled configure.py is missing from the gelaunch binary"_s);
+    }
+    return Launcher::Command{u"python3"_s,
+                             {u"-I"_s, u"-c"_s, QString::fromUtf8(script.readAll()), amethyst, gameId, gameRoot, prefix + u"/pfx"_s, entryId},
+                             {},
+                             {}};
 }
 
 }

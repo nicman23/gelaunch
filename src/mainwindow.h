@@ -83,6 +83,7 @@ private:
     void editInstallEnvironment();
     void editEnhancements();
     void addToAmethyst();
+    void chooseAmethyst(); ///< which Amethyst (AppImage or CLI) to configure games in
     std::optional<QStringList> editEnvironment(const QString &title, const QString &description, const QStringList &lines);
     void runInPrefix();
     void rescan();

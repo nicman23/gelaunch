@@ -183,6 +183,7 @@ void MainWindow::setupActions()
     add(u"enhancements"_s, i18n("En&hancements…"), u"games-config-options"_s, &MainWindow::editEnhancements);
     add(u"move_prefix"_s, i18n("Mo&ve Prefix…"), u"folder-move"_s, &MainWindow::movePrefix);
     add(u"prefixes_folder"_s, i18n("&Prefixes Folder…"), u"folder"_s, &MainWindow::changePrefixesDir);
+    add(u"amethyst_location"_s, i18n("&Amethyst Mod Manager…"), u"applications-games"_s, &MainWindow::chooseAmethyst);
     add(u"global_environment"_s, i18n("Global &Environment…"), u"configure"_s, &MainWindow::editGlobalEnvironment);
     add(u"update_proton"_s, i18n("&Update GE-Proton"), u"download"_s, [this] {
         updateProton();
@@ -1068,9 +1069,44 @@ void MainWindow::addToAmethyst()
     }
     Amethyst::installPlugin(true); // also before an Amethyst AppImage has run once
     store(); // rewrites the library the plugin reads
-    statusBar()->showMessage(chosen.isEmpty() ? i18n("Removed %1 from Amethyst.", app.name)
-                                              : i18n("Added %1 to Amethyst: restart Amethyst, then pick its gelaunch install there.", app.name),
-                             10000);
+    if (chosen.isEmpty()) {
+        statusBar()->showMessage(i18n("Removed %1 from Amethyst.", app.name), 5000);
+        return;
+    }
+
+    // Configure the game in Amethyst itself, through its headless API.
+    QString amethyst = Amethyst::command();
+    if (amethyst.isEmpty()) {
+        amethyst = QFileDialog::getOpenFileName(this, i18n("Where is Amethyst Mod Manager?"), QDir::homePath(), i18n("AppImages (*.AppImage);;All files (*)"));
+        if (amethyst.isEmpty()) {
+            return;
+        }
+        Amethyst::setCommand(amethyst);
+    }
+    const QString root = Amethyst::gameRoot(install, app, exe, games);
+    Amethyst::log(u"configure: %1 game=%2 game_path=%3 prefix_path=%4/pfx entry=%5"_s.arg(amethyst, chosen, root, install.prefix, app.id));
+    statusBar()->showMessage(i18n("Configuring %1 in Amethyst…", app.name));
+    spawn(Amethyst::configureCommand(amethyst, chosen, root, install.prefix, app.id), Output::Terminal, [this, name = app.name](int exitCode) {
+        Amethyst::log(u"configure: finished with %1"_s.arg(exitCode));
+        if (exitCode == 0) {
+            statusBar()->showMessage(i18n("%1 is configured in Amethyst.", name), 8000);
+        } else {
+            statusBar()->clearMessage();
+            KMessageBox::error(this, i18n("Configuring %1 in Amethyst failed. The terminal log has Amethyst's answers.", name));
+        }
+    });
+}
+
+void MainWindow::chooseAmethyst()
+{
+    const QString current = Amethyst::command();
+    const QString path = QFileDialog::getOpenFileName(this,
+                                                      i18n("Amethyst Mod Manager"),
+                                                      current.isEmpty() ? QDir::homePath() : QFileInfo(current).absolutePath(),
+                                                      i18n("AppImages (*.AppImage);;All files (*)"));
+    if (!path.isEmpty()) {
+        Amethyst::setCommand(path);
+    }
 }
 
 void MainWindow::editGlobalEnvironment()
