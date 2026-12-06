@@ -34,6 +34,7 @@ jobs:
       - name: Package
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1 # no FUSE in the container
+          NO_STRIP: 1 # linuxdeploy's bundled strip cannot handle binaries from current binutils (.relr.dyn)
           QMAKE: /usr/bin/qmake6
           LDAI_OUTPUT: gelaunch-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}-x86_64.AppImage
         run: |
@@ -42,10 +43,15 @@ jobs:
           chmod +x linuxdeploy-*.AppImage
           # gelaunch.desktop uses the stock .exe icon; linuxdeploy needs that icon as a file
           cp /usr/share/icons/breeze/mimetypes/64/application-x-ms-dos-executable.svg .
+          # On failure, put the end of linuxdeploy's output into an annotation (public, unlike the log).
           ./linuxdeploy-x86_64.AppImage --appdir AppDir \
             --desktop-file AppDir/usr/share/applications/gelaunch.desktop \
             --icon-file application-x-ms-dos-executable.svg \
-            --plugin qt --output appimage
+            --plugin qt --output appimage 2>&1 | tee linuxdeploy.log || true
+          if [ ! -f "$LDAI_OUTPUT" ]; then
+            echo "::error title=linuxdeploy failed::$(tail -n 40 linuxdeploy.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
           ls -l "$LDAI_OUTPUT"
 
       - uses: actions/upload-artifact@v4
