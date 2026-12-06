@@ -336,6 +336,32 @@ QString effectiveDefault(const Option &option, const QStringList &installEnviron
     return known ? value : option.defaultValue;
 }
 
+Settings effectiveSettings(const QStringList &installEnvironment, const QMap<QString, QString> &enhancements)
+{
+    Settings settings;
+    QStringList enhancementEnv;
+    for (const Option &option : options()) {
+        const QString value = enhancements.value(option.key);
+        if (value.isEmpty() || !unmetRequirement(option).isEmpty()) {
+            continue; // default, or not usable here
+        }
+        for (const QString &variable : option.variables) {
+            enhancementEnv << variable + u'=' + value;
+        }
+        if (!option.wrapper.isEmpty() && value == u"1"_s) {
+            settings.wrappers << option.wrapper;
+        }
+    }
+    for (const QStringList &lines : {globalEnvironment(), installEnvironment, enhancementEnv}) {
+        addEnvironment(settings.env, lines);
+    }
+    // protonfixes needs a game id; without one it takes digits from the prefix path and crashes when there are none.
+    if (!settings.env.contains(u"UMU_ID"_s) && !qEnvironmentVariableIsSet("UMU_ID")) {
+        settings.env.insert(u"UMU_ID"_s, u"umu-0"_s);
+    }
+    return settings;
+}
+
 Command protonCommand(const QString &prefix,
                       const QString &target,
                       const QString &launchOptions,
@@ -362,32 +388,16 @@ Command protonCommand(const QString &prefix,
     if (!line.contains(u"%command%"_s)) {
         line = QString(u"%command% "_s + line).trimmed();
     }
-    QStringList enhancementEnv;
-    for (const Option &option : options()) {
-        const QString value = enhancements.value(option.key);
-        if (value.isEmpty() || !unmetRequirement(option).isEmpty()) {
-            continue; // default, or not usable here
-        }
-        for (const QString &variable : option.variables) {
-            enhancementEnv << variable + u'=' + value;
-        }
-        if (!option.wrapper.isEmpty() && value == u"1"_s) {
-            quoted.prepend(shellQuote(option.wrapper));
-        }
+    const Settings settings = effectiveSettings(environment, enhancements);
+    for (const QString &wrapper : settings.wrappers) {
+        quoted.prepend(shellQuote(wrapper));
     }
     line.replace(u"%command%"_s, quoted.join(u' '));
 
-    QMap<QString, QString> env;
-    for (const QStringList &lines : {globalEnvironment(), environment, enhancementEnv}) {
-        addEnvironment(env, lines);
-    }
+    QMap<QString, QString> env = settings.env;
     if (const QString reshade = ReShade::apply(prefix, target, enhancements.value(u"reshade"_s)); !reshade.isEmpty()) {
         const QString overrides = env.value(u"WINEDLLOVERRIDES"_s, qEnvironmentVariable("WINEDLLOVERRIDES"));
         env.insert(u"WINEDLLOVERRIDES"_s, overrides.isEmpty() ? reshade : overrides + u';' + reshade);
-    }
-    // protonfixes needs a game id; without one it takes digits from the prefix path and crashes when there are none.
-    if (!env.contains(u"UMU_ID"_s) && !qEnvironmentVariableIsSet("UMU_ID")) {
-        env.insert(u"UMU_ID"_s, u"umu-0"_s);
     }
     env.insert(u"STEAM_COMPAT_DATA_PATH"_s, prefix);
     env.insert(u"STEAM_COMPAT_CLIENT_INSTALL_PATH"_s, dataDir());
@@ -574,8 +584,6 @@ QString gamesDir()
     return dataDir() + u"/games"_s;
 }
 
-namespace
-{
 // The folder a game is installed in: C:\<top>\<game>\… where <top> is Program Files, Program Files (x86),
 // GOG Games, Games…; per-user installs live in users\<user>\AppData\Local\Programs\<game> (or Local, Roaming).
 QString gameFolder(const QString &prefix, const QString &exe)
@@ -602,7 +610,6 @@ QString gameFolder(const QString &prefix, const QString &exe)
         folder += u'/' + parts.at(next);
     }
     return folder;
-}
 }
 
 void syncGameLinks(const QList<Install> &installs)

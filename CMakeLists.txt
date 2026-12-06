@@ -22,7 +22,7 @@ add_library(gelaunch_core STATIC src/launcher.cpp src/steam.cpp src/icons.cpp sr
 target_link_libraries(gelaunch_core PUBLIC Qt6::Core PRIVATE Qt6::Gui KF6::ConfigCore KF6::I18n)
 target_include_directories(gelaunch_core PUBLIC src)
 
-add_executable(gelaunch src/main.cpp src/mainwindow.cpp src/gelaunch.qrc)
+add_executable(gelaunch src/main.cpp src/mainwindow.cpp src/amethyst.cpp src/gelaunch.qrc)
 target_link_libraries(gelaunch PRIVATE gelaunch_core Qt6::Widgets KF6::ConfigWidgets KF6::CoreAddons KF6::I18n KF6::WidgetsAddons KF6::XmlGui)
 
 install(TARGETS gelaunch ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

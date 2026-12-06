@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 gelaunch contributors
 
 #include "mainwindow.h"
+#include "amethyst.h"
 #include "icons.h"
 #include "reshade.h"
 #include "steam.h"
@@ -103,6 +104,9 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     setCentralWidget(m_tree);
+
+    Amethyst::installPlugin(); // only when Amethyst Mod Manager is used
+    Amethyst::writeLibrary(m_installs);
 
     setupActions();
     setupGUI(QSize(800, 600));
@@ -321,6 +325,7 @@ void MainWindow::store()
         KMessageBox::error(this, i18n("Could not write %1.", Launcher::dataDir() + u"/installs.json"_s));
     }
     Launcher::syncGameLinks(m_installs);
+    Amethyst::writeLibrary(m_installs);
     refresh();
 }
 
@@ -916,6 +921,7 @@ void MainWindow::editGlobalEnvironment()
                                            i18n("Applies to every game and installer. Per-install environments and launch options override it."),
                                            Launcher::globalEnvironment())) {
         Launcher::setGlobalEnvironment(*lines);
+        Amethyst::writeLibrary(m_installs); // the entries carry the environment
     }
 }
 

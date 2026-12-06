@@ -1,0 +1,12 @@
+{
+  "api_version": 1,
+  "id": "gelaunch",
+  "name": "gelaunch",
+  "version": "0.1.0",
+  "author": "gelaunch",
+  "description": "Games installed with gelaunch, in their GE-Proton prefixes. Installed and kept up to date by gelaunch.",
+  "show_in_menu": false,
+  "launcher_providers": [
+    {"id": "library", "label": "gelaunch", "entrypoint": "provider.py"}
+  ]
+}

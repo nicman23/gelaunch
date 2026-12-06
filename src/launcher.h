@@ -85,6 +85,14 @@ QString shellQuote(const QString &text);
 QString guessName(const QString &exePath);
 
 /// `proton waitforexitandrun <target>` for a prefix, wrapped in sh -c with Steam-style launch options.
+/// What a program runs with, before its launch options: environment (global, the install's, then the
+/// app's enhancements; later wins, UMU_ID defaults to umu-0) and wrapper programs such as gamemoderun.
+struct Settings {
+    QMap<QString, QString> env;
+    QStringList wrappers;
+};
+Settings effectiveSettings(const QStringList &installEnvironment, const QMap<QString, QString> &enhancements);
+
 /// Environment order: global, the install's, the app's enhancements, then the launch options (later wins).
 Command protonCommand(const QString &prefix,
                       const QString &target,
@@ -110,6 +118,8 @@ bool writeDesktopFile(const App &app, const QString &installName, const QString 
 
 /// <dataDir>/games: one symlink per game, to its install folder.
 QString gamesDir();
+/// The folder a game is installed in (C:\\<top>\\<game>, skipping wrapper folders), from its exe.
+QString gameFolder(const QString &prefix, const QString &exe);
 /// Rebuilds gamesDir()'s symlinks (other files there are left alone).
 void syncGameLinks(const QList<Install> &installs);
 
