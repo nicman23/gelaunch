@@ -88,6 +88,9 @@ QString uniqueName(const QString &base, const std::function<bool(const QString &
 /// The exe a program runs: a .lnk's target (resolved inside the prefix), otherwise target itself.
 QString programExe(const QString &prefix, const QString &target);
 QString shellQuote(const QString &text);
+/// Bash function `download URL [FILE]` for gelaunch's scripts: to FILE with a progress bar, or to stdout, with
+/// curl or else wget, whichever is installed; with neither it stops the script with an error saying so.
+QString downloadFunction();
 /// A name for an installer: its file name without words like "setup" and versions, else its folder's name.
 QString guessName(const QString &exePath);
 

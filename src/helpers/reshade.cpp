@@ -17,15 +17,15 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-// Runs as: bash -c <script> reshade <dir>
+// Runs as: bash -c <Launcher::downloadFunction() + script> reshade <dir>
 const auto downloadScript =
     uR"SH(set -euo pipefail
 mkdir -p "$1" && cd "$1"
-setup=$(curl -fsSL https://reshade.me/ | grep -o 'downloads/ReShade_Setup_[0-9.]*\.exe' | head -1)
-curl -fsSL -o setup.exe "https://reshade.me/$setup"
+setup=$(download https://reshade.me/ | grep -o 'downloads/ReShade_Setup_[0-9.]*\.exe' | head -1)
+download "https://reshade.me/$setup" setup.exe
 bsdtar -xf setup.exe ReShade32.dll ReShade64.dll
 rm setup.exe
-curl -fsSL https://codeload.github.com/crosire/reshade-shaders/tar.gz/refs/heads/slim | tar -xz --strip-components=1
+download https://codeload.github.com/crosire/reshade-shaders/tar.gz/refs/heads/slim | tar -xz --strip-components=1
 echo "${setup##*/}" > version
 )SH"_s;
 
@@ -143,7 +143,7 @@ bool downloaded()
 
 Launcher::Command downloadCommand()
 {
-    return Launcher::Command{u"bash"_s, {u"-c"_s, downloadScript, u"reshade"_s, dir()}, {}, {}};
+    return Launcher::Command{u"bash"_s, {u"-c"_s, Launcher::downloadFunction() + downloadScript, u"reshade"_s, dir()}, {}, {}};
 }
 
 QString apply(const QString &prefix, const QString &target, const QString &choice)

@@ -410,10 +410,16 @@ void MainWindow::spawn(const Launcher::Command &command, Output output, std::fun
     connect(process, &QProcess::readyReadStandardOutput, this, [this, process, captured] {
         const QString text = QString::fromLocal8Bit(process->readAllStandardOutput());
         *captured += text;
-        // curl's progress bar redraws with \r: show its latest state
-        const QStringList parts = text.split(u'\r', Qt::SkipEmptyParts);
-        if (text.contains(u'\r') && !parts.isEmpty() && !parts.last().trimmed().isEmpty()) {
-            statusBar()->showMessage(i18n("Downloading: %1", parts.last().section(u' ', -1).trimmed()));
+        // curl's and wget's progress bars redraw with \r: show the latest percentage
+        static const QRegularExpression percent(u"(\\d+(?:\\.\\d+)?%)"_s);
+        if (text.contains(u'\r')) {
+            QString latest;
+            for (auto it = percent.globalMatch(text); it.hasNext();) {
+                latest = it.next().captured(1);
+            }
+            if (!latest.isEmpty()) {
+                statusBar()->showMessage(i18n("Downloading: %1", latest));
+            }
         }
     });
     connect(process, &QProcess::finished, this, [this, process, captured, output, done, failureMessage](int exitCode) {

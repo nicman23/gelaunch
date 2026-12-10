@@ -28,19 +28,19 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-// Runs as: bash -c <script> update <proton dir> [check]
+// Runs as: bash -c <downloadFunction + script> update <proton dir> [check]
 const auto updateScript =
     uR"SH(set -euo pipefail
 mkdir -p "$1" && cd "$1"
-rel=$(curl -fsSL https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest)
+rel=$(download https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest)
 asset() { jq -r --arg s "$1" '[.assets[].browser_download_url | select(endswith($s) and (contains("aarch64") | not))][0]' <<<"$rel"; }
 tar_url=$(asset .tar.gz); sum_url=$(asset .sha512sum); tgz=${tar_url##*/}; dir=${tgz%.tar.gz}
 if [ "${2:-}" = check ]; then echo "$dir"; exit 0; fi
 if [ "$(readlink current || true)" = "$dir" ]; then echo "Already on latest: $dir"; exit 0; fi
 echo "Latest: $dir"
 set -x
-curl -fL --progress-bar -o "$tgz" "$tar_url"
-curl -fsSL "$sum_url" | sha512sum -c
+download "$tar_url" "$tgz"
+download "$sum_url" | sha512sum -c
 tar -xzf "$tgz"
 rm "$tgz"
 test -x "$dir/proton"
@@ -139,6 +139,21 @@ QString uniqueName(const QString &base, const std::function<bool(const QString &
 QString programExe(const QString &prefix, const QString &target)
 {
     return target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(prefix, target) : target;
+}
+
+QString downloadFunction()
+{
+    return uR"SH(download() {
+    if command -v curl >/dev/null; then
+        if [ -n "${2:-}" ]; then curl -fL --progress-bar -o "$2" "$1"; else curl -fsSL "$1"; fi
+    elif command -v wget >/dev/null; then
+        if [ -n "${2:-}" ]; then wget -q --show-progress --progress=bar:force -O "$2" "$1"; else wget -qO- "$1"; fi
+    else
+        echo "gelaunch needs curl or wget to download; install one of them." >&2
+        exit 127
+    fi
+}
+)SH"_s;
 }
 
 QString shellQuote(const QString &text)
@@ -504,7 +519,7 @@ Command extractCommand(const QString &archive, const QString &destination)
 Command updateCommand(bool checkOnly)
 {
     const QString dir = dataDir() + u"/proton"_s;
-    Command command{u"bash"_s, {u"-c"_s, updateScript, u"update"_s, dir}, {}, {}};
+    Command command{u"bash"_s, {u"-c"_s, downloadFunction() + updateScript, u"update"_s, dir}, {}, {}};
     if (checkOnly) {
         command.args << u"check"_s;
     }
