@@ -5,6 +5,7 @@
 #include "ui/mainwindow.h"
 
 #include <KAboutData>
+#include <KIconTheme>
 #include <KLocalizedString>
 
 #include <QApplication>
@@ -29,6 +30,8 @@ int main(int argc, char **argv)
         qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
         qputenv("QT_SCALE_FACTOR", "1.5");
     }
+    // Outside Plasma (AppImage, other desktops) no platform theme picks an icon theme: use the bundled Breeze icons.
+    KIconTheme::initTheme();
     QApplication app(argc, argv);
     KLocalizedString::setApplicationDomain("gelaunch");
 

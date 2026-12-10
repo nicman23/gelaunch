@@ -20,7 +20,7 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed git base-devel cmake ninja extra-cmake-modules \
-            qt6-base kconfig kconfigwidgets kcoreaddons ki18n kwidgetsaddons kxmlgui \
+            qt6-base qt6-svg kconfig kconfigwidgets kcoreaddons ki18n kiconthemes kwidgetsaddons kxmlgui \
             breeze-icons wget file patchelf desktop-file-utils github-cli
 
       - uses: actions/checkout@v4
@@ -36,6 +36,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: 1 # no FUSE in the container
           NO_STRIP: 1 # linuxdeploy's bundled strip cannot handle binaries from current binutils (.relr.dyn)
           QMAKE: /usr/bin/qmake6
+          EXTRA_QT_MODULES: svg # the SVG icon engine (iconengines/libqsvgicon.so): Breeze icons are SVG
           LDAI_OUTPUT: gelaunch-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}-x86_64.AppImage
         run: |
           wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage

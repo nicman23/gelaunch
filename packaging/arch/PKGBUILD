@@ -7,7 +7,7 @@ pkgdesc="Small, transparent launcher for Windows installers (GOG etc.) on the la
 arch=(x86_64)
 license=(unknown)
 depends=(
-  qt6-base kconfigwidgets kcoreaddons ki18n kwidgetsaddons kxmlgui
+  qt6-base kconfigwidgets kcoreaddons ki18n kiconthemes kwidgetsaddons kxmlgui
   # used at runtime by the GE-Proton updater and by proton itself
   bash coreutils curl jq tar python libarchive 7zip git  # bsdtar: ReShade setup, 7z: adopted archives, git: Amethyst's game list
 )
