@@ -94,7 +94,7 @@ def finish(code):
     sys.exit(code)
 
 
-_, error = call("system.handshake", protocol_version=1, client={"name": "gelaunch", "version": "1.0.2"})
+_, error = call("system.handshake", protocol_version=1, client={"name": "gelaunch", "version": "1.0.3"})
 if error:
     finish(1)
 
