@@ -20,8 +20,8 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed git base-devel cmake ninja extra-cmake-modules \
-            qt6-base qt6-svg kconfig kconfigwidgets kcoreaddons ki18n kiconthemes kwidgetsaddons kxmlgui \
-            breeze-icons wget file patchelf desktop-file-utils github-cli
+            qt6-base qt6-svg kcolorscheme kconfig kconfigwidgets kcoreaddons ki18n kiconthemes kwidgetsaddons kxmlgui \
+            breeze breeze-icons wget file patchelf desktop-file-utils github-cli
 
       - uses: actions/checkout@v4
 
@@ -44,10 +44,21 @@ jobs:
           chmod +x linuxdeploy-*.AppImage
           # gelaunch.desktop uses the stock .exe icon; linuxdeploy needs that icon as a file
           cp /usr/share/icons/breeze/mimetypes/64/application-x-ms-dos-executable.svg .
+          # What KDE apps use outside Plasma, which linuxdeploy-plugin-qt does not know about:
+          # - KDE's icon engine, which KIconTheme::initTheme() routes QIcon::fromTheme through; without it Breeze's
+          #   monochrome icons are not recoloured. initTheme() finds it in <exe dir>/kiconthemes6 (its lookup for
+          #   bundles); its <plugin dir>/kiconthemes6 lookup runs before the AppImage's qt.conf applies.
+          # - the Breeze widget style and colour schemes, for KStyleManager/KColorSchemeManager.
+          # --deploy-deps-only bundles these plugins' libraries (KStyle, KColorScheme, …).
+          install -Dm644 -t AppDir/usr/bin/kiconthemes6/iconengines /usr/lib/qt6/plugins/kiconthemes6/iconengines/KIconEnginePlugin.so
+          install -Dm644 -t AppDir/usr/plugins/styles /usr/lib/qt6/plugins/styles/breeze6.so
+          install -Dm644 -t AppDir/usr/share/color-schemes /usr/share/color-schemes/Breeze*.colors
           # On failure, put the end of linuxdeploy's output into an annotation (public, unlike the log).
           ./linuxdeploy-x86_64.AppImage --appdir AppDir \
             --desktop-file AppDir/usr/share/applications/gelaunch.desktop \
             --icon-file application-x-ms-dos-executable.svg \
+            --deploy-deps-only AppDir/usr/plugins/styles \
+            --deploy-deps-only AppDir/usr/bin/kiconthemes6/iconengines \
             --plugin qt --output appimage 2>&1 | tee linuxdeploy.log || true
           if [ ! -f "$LDAI_OUTPUT" ]; then
             echo "::error title=linuxdeploy failed::$(tail -n 40 linuxdeploy.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
@@ -66,4 +77,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          gh release create "${{ github.ref_name }}" gelaunch-*-x86_64.AppImage --title "gelaunch ${{ github.ref_name }}" --generate-notes
+          # A re-pushed tag replaces the AppImage of its existing release.
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" gelaunch-*-x86_64.AppImage --clobber
+          else
+            gh release create "${{ github.ref_name }}" gelaunch-*-x86_64.AppImage --title "gelaunch ${{ github.ref_name }}" --generate-notes
+          fi

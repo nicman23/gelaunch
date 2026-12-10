@@ -5,13 +5,18 @@
 #include "ui/mainwindow.h"
 
 #include <KAboutData>
+#include <KColorSchemeManager>
+#include <KConfigGroup>
 #include <KIconTheme>
 #include <KLocalizedString>
+#include <KSharedConfig>
+#include <KStyleManager>
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QFileInfo>
 #include <QIcon>
+#include <QModelIndex>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
@@ -30,12 +35,24 @@ int main(int argc, char **argv)
         qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
         qputenv("QT_SCALE_FACTOR", "1.5");
     }
-    // Outside Plasma (AppImage, other desktops) no platform theme picks an icon theme: use the bundled Breeze icons.
+    // Outside Plasma (AppImage, other desktops) there is no KDE platform theme. initTheme() routes QIcon::fromTheme
+    // through KDE's icon engine (the kiconthemes6/iconengines plugin; the AppImage carries it next to the binary),
+    // which uses Breeze and recolours its monochrome icons for the colour scheme. On Plasma these calls are no-ops.
     KIconTheme::initTheme();
     QApplication app(argc, argv);
+    // Colours: the scheme Plasma recorded in kdeglobals (e.g. BreezeDark), else the system's light/dark.
+    KColorSchemeManager *schemes = KColorSchemeManager::instance();
+    schemes->setAutosaveChanges(false); // a mirror of the desktop's choice, not an app setting
+    if (const QString scheme = KSharedConfig::openConfig(u"kdeglobals"_s)->group(u"General"_s).readEntry(u"ColorScheme"_s); !scheme.isEmpty()) {
+        if (const QModelIndex index = schemes->indexForSchemeId(scheme); index.isValid()) {
+            schemes->activateScheme(index);
+        }
+    }
+    // Style: the user's configured one, else Breeze (bundled in the AppImage).
+    KStyleManager::initStyle();
     KLocalizedString::setApplicationDomain("gelaunch");
 
-    KAboutData about(u"gelaunch"_s, i18n("gelaunch"), u"1.0.1"_s, i18n("Install and run Windows games with the latest GE-Proton"), KAboutLicense::Unknown);
+    KAboutData about(u"gelaunch"_s, i18n("gelaunch"), u"1.0.2"_s, i18n("Install and run Windows games with the latest GE-Proton"), KAboutLicense::Unknown);
     about.setDesktopFileName(u"gelaunch"_s);
     KAboutData::setApplicationData(about);
     QApplication::setWindowIcon(QIcon::fromTheme(u"application-x-ms-dos-executable"_s));

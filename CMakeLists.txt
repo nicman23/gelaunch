@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(gelaunch VERSION 1.0.1 LANGUAGES CXX)
+project(gelaunch VERSION 1.0.2 LANGUAGES CXX)
 
 set(QT_MIN_VERSION 6.6.0)
 set(KF_MIN_VERSION 6.0.0)
@@ -16,7 +16,7 @@ include(KDEClangFormat)
 include(FeatureSummary)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Config ConfigWidgets CoreAddons I18n IconThemes WidgetsAddons XmlGui)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS ColorScheme Config ConfigWidgets CoreAddons I18n IconThemes WidgetsAddons XmlGui)
 
 add_executable(gelaunch
     src/main.cpp
@@ -30,7 +30,7 @@ add_executable(gelaunch
     src/gelaunch.qrc
 )
 target_include_directories(gelaunch PRIVATE src)
-target_link_libraries(gelaunch PRIVATE Qt6::Gui KF6::ConfigCore Qt6::Widgets KF6::ConfigWidgets KF6::CoreAddons KF6::I18n KF6::IconThemes KF6::WidgetsAddons KF6::XmlGui)
+target_link_libraries(gelaunch PRIVATE Qt6::Gui KF6::ConfigCore KF6::ColorScheme Qt6::Widgets KF6::ConfigWidgets KF6::CoreAddons KF6::I18n KF6::IconThemes KF6::WidgetsAddons KF6::XmlGui)
 
 install(TARGETS gelaunch ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(FILES data/gelaunch.desktop DESTINATION ${KDE_INSTALL_APPDIR})
