@@ -484,6 +484,10 @@ void MainWindow::runProton(const QString &prefix,
                            std::function<void(int)> done,
                            const QMap<QString, QString> &enhancements)
 {
+    if (!Launcher::missingTools({u"python3"_s}).isEmpty()) { // proton is a Python script
+        KMessageBox::error(this, i18n("GE-Proton needs Python 3. Install python3 and try again."));
+        return;
+    }
     if (!QFileInfo::exists(Launcher::protonDir() + u"/proton"_s)) {
         if (KMessageBox::questionTwoActions(this,
                                             i18n("GE-Proton is not installed yet. Download the latest release now?"),
@@ -646,7 +650,7 @@ void MainWindow::addApps(const QString &prefix, const Dialogs::AppChoice &choice
         const Launcher::App app{name, target, newId(prefix, name), {}, {}, {}};
         const bool hasIcon = Icons::extract(prefix, target, app.id);
         if (choice.addToMenu) {
-            const bool ok = Launcher::writeDesktopFile(app, install->name, QCoreApplication::applicationFilePath());
+            const bool ok = Launcher::writeDesktopFile(app, install->name, Launcher::executable());
             if (!ok) {
                 KMessageBox::error(this, i18n("Could not write %1.", Launcher::desktopFilePath(app.id)));
             }
@@ -654,7 +658,7 @@ void MainWindow::addApps(const QString &prefix, const Dialogs::AppChoice &choice
         if (choice.addToSteam) {
             QString error;
             if (!Steam::addShortcut(app.name,
-                                    QCoreApplication::applicationFilePath(),
+                                    Launcher::executable(),
                                     u"--run "_s + app.id,
                                     hasIcon ? Icons::path(app.id) : QString(),
                                     &error)) {
@@ -674,7 +678,7 @@ void MainWindow::removeShortcuts(const Launcher::App &app)
     QFile::remove(Launcher::desktopFilePath(app.id));
     QFile::remove(Icons::path(app.id));
     QString error;
-    if (!Steam::shortcutFiles().isEmpty() && !Steam::removeShortcut(QCoreApplication::applicationFilePath(), u"--run "_s + app.id, &error)) {
+    if (!Steam::shortcutFiles().isEmpty() && !Steam::removeShortcut(Launcher::executable(), u"--run "_s + app.id, &error)) {
         KMessageBox::error(this, i18n("Could not remove %1 from Steam: %2", app.name, error));
     }
 }
@@ -982,6 +986,9 @@ void MainWindow::winetricks()
         return;
     }
     const QString prefix = m_installs.at(sel->install).prefix;
+    if (const QStringList missing = Launcher::missingTools({u"curl|wget"_s, u"cabextract"_s, u"unzip"_s}); !missing.isEmpty()) {
+        KMessageBox::information(this, i18n("Most Winetricks components need %1, which is not installed.", missing.join(u", "_s)));
+    }
     auto open = [this, prefix](int) {
         spawn(Launcher::winetricksCommand(prefix), Output::Terminal);
     };

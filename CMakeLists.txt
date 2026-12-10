@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(gelaunch VERSION 1.0.4 LANGUAGES CXX)
+project(gelaunch VERSION 1.0.5 LANGUAGES CXX)
 
 set(QT_MIN_VERSION 6.6.0)
 set(KF_MIN_VERSION 6.0.0)

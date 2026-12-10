@@ -8,6 +8,7 @@
 #include <KLocalizedString>
 #include <KSharedConfig>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -95,6 +96,12 @@ QString dataDir()
 QString protonDir()
 {
     return dataDir() + u"/proton/current"_s;
+}
+
+QString executable()
+{
+    // In an AppImage, applicationFilePath() is inside a mount that changes every run.
+    return qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
 }
 
 QString protonVersion()
@@ -473,6 +480,20 @@ QString gogUmuId(const QString &prefix)
         }
     }
     return {};
+}
+
+QStringList missingTools(const QStringList &tools)
+{
+    QStringList missing;
+    for (const QString &tool : tools) {
+        const QStringList any = tool.split(u'|');
+        if (std::all_of(any.cbegin(), any.cend(), [](const QString &name) {
+                return QStandardPaths::findExecutable(name).isEmpty();
+            })) {
+            missing << any.join(i18n(" or "));
+        }
+    }
+    return missing;
 }
 
 Command winetricksCommand(const QString &prefix)

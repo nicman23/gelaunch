@@ -1,11 +1,11 @@
 # Local package: builds the checkout two levels up. It lives here, not next to src/, because a plain
 # `makepkg` deletes the src/ folder beside its PKGBUILD (it is makepkg's own working folder).
 pkgname=gelaunch
-pkgver=1.0.4
+pkgver=1.0.5
 pkgrel=1
 pkgdesc="Small, transparent launcher for Windows installers (GOG etc.) on the latest GE-Proton"
 arch=(x86_64)
-license=(unknown)
+license=(0BSD)
 depends=(
   qt6-base kcolorscheme kconfigwidgets kcoreaddons ki18n kiconthemes kio kjobwidgets kwidgetsaddons kxmlgui
   # used at runtime by the GE-Proton install, ReShade unpacking and by proton itself

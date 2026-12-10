@@ -14,12 +14,80 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
 #include <QFileInfo>
 #include <QIcon>
 #include <QModelIndex>
+#include <QProcess>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QTimer>
+#include <QVersionNumber>
+
+#include <cstdio>
+#include <unistd.h>
+#include <vector>
 
 using namespace Qt::StringLiterals;
+
+// AppImage: the copy in ~/.local/bin is the one that runs. Any other copy installs itself there (first run,
+// or when it is newer than the installed one) and hands over to it. The installed copy keeps the desktop
+// entries ("Open With" for installers, Dolphin's "Adopt with gelaunch") pointing at itself.
+static void settleAppImage(int argc, char **argv)
+{
+    const QString self = qEnvironmentVariable("APPIMAGE");
+    if (self.isEmpty()) {
+        return;
+    }
+    const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation) + u"/.local/bin/gelaunch.AppImage"_s;
+    if (QFileInfo(self).canonicalFilePath() != QFileInfo(home).canonicalFilePath()) {
+        QVersionNumber installed;
+        if (QFileInfo(home).isExecutable()) {
+            QProcess probe; // prints "gelaunch <version>"
+            probe.start(home, {u"--version"_s});
+            probe.waitForFinished(30000);
+            installed = QVersionNumber::fromString(QString::fromLocal8Bit(probe.readAllStandardOutput()).trimmed().section(u' ', -1));
+        }
+        if (installed.isNull() || installed < QVersionNumber::fromString(QCoreApplication::applicationVersion())) {
+            const QString part = home + u".part"_s;
+            QDir().mkpath(QFileInfo(home).path());
+            QFile::remove(part);
+            if (!QFile::copy(self, part) || !QFile::setPermissions(part, QFile::permissions(part) | QFile::ExeOwner | QFile::ExeGroup | QFile::ExeOther)
+                || std::rename(QFile::encodeName(part).constData(), QFile::encodeName(home).constData()) != 0) {
+                std::fprintf(stderr, "gelaunch: could not install %s, running from here\n", qPrintable(home));
+                QFile::remove(part);
+                return;
+            }
+        }
+        const QByteArray program = QFile::encodeName(home);
+        std::vector<char *> args{const_cast<char *>(program.constData())};
+        args.insert(args.end(), argv + 1, argv + argc);
+        args.push_back(nullptr);
+        execv(args.front(), args.data());
+        std::perror("gelaunch: exec");
+        return; // keep running this copy
+    }
+    const QString appDir = qEnvironmentVariable("APPDIR");
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QByteArray exec = "Exec=\"" + QFile::encodeName(home) + "\" ";
+    const auto install = [&](const QString &from, const QString &to, bool executable) {
+        QFile source(appDir + from);
+        if (!source.open(QIODevice::ReadOnly)) {
+            return;
+        }
+        const QByteArray text = source.readAll().replace("Exec=gelaunch ", exec);
+        if (QFile current(to); current.open(QIODevice::ReadOnly) && current.readAll() == text) {
+            return;
+        }
+        QDir().mkpath(QFileInfo(to).path());
+        QSaveFile file(to);
+        if (file.open(QIODevice::WriteOnly) && file.write(text) == text.size() && file.commit() && executable) {
+            QFile::setPermissions(to, QFile::permissions(to) | QFile::ExeOwner); // Plasma runs only executable user service menus
+        }
+    };
+    install(u"/usr/share/applications/gelaunch.desktop"_s, data + u"/applications/gelaunch.desktop"_s, false);
+    install(u"/usr/share/kio/servicemenus/gelaunch-adopt.desktop"_s, data + u"/kio/servicemenus/gelaunch-adopt.desktop"_s, true);
+}
 
 int main(int argc, char **argv)
 {
@@ -52,7 +120,8 @@ int main(int argc, char **argv)
     KStyleManager::initStyle();
     KLocalizedString::setApplicationDomain("gelaunch");
 
-    KAboutData about(u"gelaunch"_s, i18n("gelaunch"), u"1.0.4"_s, i18n("Install and run Windows games with the latest GE-Proton"), KAboutLicense::Unknown);
+    KAboutData about(u"gelaunch"_s, i18n("gelaunch"), u"1.0.5"_s, i18n("Install and run Windows games with the latest GE-Proton"), KAboutLicense::Unknown);
+    about.setLicenseText(u"Zero-Clause BSD (0BSD): use, copy, modify and distribute freely, with or without fee. No warranty."_s);
     about.setDesktopFileName(u"gelaunch"_s);
     KAboutData::setApplicationData(about);
     QApplication::setWindowIcon(QIcon::fromTheme(u"application-x-ms-dos-executable"_s));
@@ -64,6 +133,7 @@ int main(int argc, char **argv)
     parser.addPositionalArgument(u"installer"_s, i18n("A Windows installer to run in a new prefix."), u"[installer]"_s);
     parser.process(app);
     about.processCommandLine(&parser);
+    settleAppImage(argc, argv);
 
     auto *window = new MainWindow;
     if (deck) {
