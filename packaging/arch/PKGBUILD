@@ -7,13 +7,13 @@ pkgdesc="Small, transparent launcher for Windows installers (GOG etc.) on the la
 arch=(x86_64)
 license=(unknown)
 depends=(
-  qt6-base kcolorscheme kconfigwidgets kcoreaddons ki18n kiconthemes kwidgetsaddons kxmlgui
-  # used at runtime by the GE-Proton updater and by proton itself
-  bash coreutils jq tar python libarchive 7zip git  # bsdtar: ReShade setup, 7z: adopted archives, git: Amethyst's game list
+  qt6-base kcolorscheme kconfigwidgets kcoreaddons ki18n kiconthemes kio kjobwidgets kwidgetsaddons kxmlgui
+  # used at runtime by the GE-Proton install, ReShade unpacking and by proton itself
+  bash coreutils tar python libarchive 7zip git  # bsdtar: ReShade setup, 7z: adopted archives, git: Amethyst's game list
 )
 optdepends=(
-  'curl: downloads (curl or wget is needed)'
-  'wget: downloads (curl or wget is needed)'
+  'curl: Winetricks downloads (curl or wget)'
+  'wget: Winetricks downloads (curl or wget)'
   'cabextract: Winetricks components'
   'unzip: Winetricks components'
   'gamemode: GameMode enhancement'

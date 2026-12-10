@@ -56,6 +56,11 @@ private:
         Background, ///< progress in the status bar; failureMessage and the output are shown if it fails
     };
     void spawn(const Launcher::Command &command, Output output, std::function<void(int)> done = {}, const QString &failureMessage = {});
+    /// Downloads with KIO: progress in the status bar and Plasma's notifications. On failure shows failureMessage
+    /// with KIO's error, unless failureMessage is empty; done only runs on success.
+    void fetch(const QUrl &url, std::function<void(const QByteArray &)> done, const QString &failureMessage);
+    /// Each URL to its local file, one after another, then done.
+    void download(QList<std::pair<QUrl, QString>> files, std::function<void()> done, const QString &failureMessage);
     void runProton(const QString &prefix,
                    const QString &target,
                    const QString &options = {},

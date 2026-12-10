@@ -20,7 +20,7 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed git base-devel cmake ninja extra-cmake-modules \
-            qt6-base qt6-svg kcolorscheme kconfig kconfigwidgets kcoreaddons ki18n kiconthemes kwidgetsaddons kxmlgui \
+            qt6-base qt6-svg kcolorscheme kconfig kconfigwidgets kcoreaddons ki18n kiconthemes kio kjobwidgets kwidgetsaddons kxmlgui \
             breeze breeze-icons file patchelf desktop-file-utils github-cli
 
       - uses: actions/checkout@v4
@@ -49,8 +49,12 @@ jobs:
           #   monochrome icons are not recoloured. initTheme() finds it in <exe dir>/kiconthemes6 (its lookup for
           #   bundles); its <plugin dir>/kiconthemes6 lookup runs before the AppImage's qt.conf applies.
           # - the Breeze widget style and colour schemes, for KStyleManager/KColorSchemeManager.
+          # - KIO's downloads: the kioworker program (KIO looks in libexec/kf6 beside its library) and the
+          #   http and file workers (Qt plugins in kf6/kio).
           # --deploy-deps-only bundles these plugins' libraries (KStyle, KColorScheme, …).
           install -Dm644 -t AppDir/usr/bin/kiconthemes6/iconengines /usr/lib/qt6/plugins/kiconthemes6/iconengines/KIconEnginePlugin.so
+          install -Dm755 -t AppDir/usr/lib/libexec/kf6 /usr/lib/kf6/kioworker
+          install -Dm644 -t AppDir/usr/plugins/kf6/kio /usr/lib/qt6/plugins/kf6/kio/http.so /usr/lib/qt6/plugins/kf6/kio/file.so
           install -Dm644 -t AppDir/usr/plugins/styles /usr/lib/qt6/plugins/styles/breeze6.so
           install -Dm644 -t AppDir/usr/share/color-schemes /usr/share/color-schemes/Breeze*.colors
           # On failure, put the end of linuxdeploy's output into an annotation (public, unlike the log).
@@ -59,6 +63,8 @@ jobs:
             --icon-file application-x-ms-dos-executable.svg \
             --deploy-deps-only AppDir/usr/plugins/styles \
             --deploy-deps-only AppDir/usr/bin/kiconthemes6/iconengines \
+            --deploy-deps-only AppDir/usr/plugins/kf6/kio \
+            --executable AppDir/usr/lib/libexec/kf6/kioworker \
             --plugin qt --output appimage 2>&1 | tee linuxdeploy.log || true
           if [ ! -f "$LDAI_OUTPUT" ]; then
             echo "::error title=linuxdeploy failed::$(tail -n 40 linuxdeploy.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"

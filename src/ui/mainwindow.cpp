@@ -8,6 +8,9 @@
 #include "helpers/steam.h"
 
 #include <KActionCollection>
+#include <KIO/FileCopyJob>
+#include <KIO/StoredTransferJob>
+#include <KJobWidgets>
 #include <KLocalizedString>
 #include <KMessageBox>
 #include <KStandardAction>
@@ -407,20 +410,8 @@ void MainWindow::spawn(const Launcher::Command &command, Output output, std::fun
     }
 
     auto captured = std::make_shared<QString>();
-    connect(process, &QProcess::readyReadStandardOutput, this, [this, process, captured] {
-        const QString text = QString::fromLocal8Bit(process->readAllStandardOutput());
-        *captured += text;
-        // curl's and wget's progress bars redraw with \r: show the latest percentage
-        static const QRegularExpression percent(u"(\\d+(?:\\.\\d+)?%)"_s);
-        if (text.contains(u'\r')) {
-            QString latest;
-            for (auto it = percent.globalMatch(text); it.hasNext();) {
-                latest = it.next().captured(1);
-            }
-            if (!latest.isEmpty()) {
-                statusBar()->showMessage(i18n("Downloading: %1", latest));
-            }
-        }
+    connect(process, &QProcess::readyReadStandardOutput, this, [process, captured] {
+        *captured += QString::fromLocal8Bit(process->readAllStandardOutput());
     });
     connect(process, &QProcess::finished, this, [this, process, captured, output, done, failureMessage](int exitCode) {
         m_processes.removeOne(process);
@@ -446,6 +437,45 @@ void MainWindow::spawn(const Launcher::Command &command, Output output, std::fun
 
     m_processes << process;
     process->start(command.program, command.args);
+}
+
+void MainWindow::fetch(const QUrl &url, std::function<void(const QByteArray &)> done, const QString &failureMessage)
+{
+    KIO::StoredTransferJob *job = KIO::storedGet(url, KIO::Reload, failureMessage.isEmpty() ? KIO::HideProgressInfo : KIO::DefaultFlags);
+    KJobWidgets::setWindow(job, this);
+    connect(job, &KJob::result, this, [this, job, done, failureMessage] {
+        if (job->error()) {
+            if (!failureMessage.isEmpty()) {
+                KMessageBox::detailedError(this, failureMessage, job->errorString());
+            }
+            return;
+        }
+        done(job->data());
+    });
+}
+
+void MainWindow::download(QList<std::pair<QUrl, QString>> files, std::function<void()> done, const QString &failureMessage)
+{
+    if (files.isEmpty()) {
+        statusBar()->clearMessage();
+        done();
+        return;
+    }
+    const auto [url, file] = files.takeFirst();
+    QDir().mkpath(QFileInfo(file).path());
+    KIO::FileCopyJob *job = KIO::file_copy(url, QUrl::fromLocalFile(file), -1, KIO::Overwrite);
+    KJobWidgets::setWindow(job, this);
+    connect(job, &KJob::percentChanged, this, [this, name = url.fileName()](KJob *, unsigned long percent) {
+        statusBar()->showMessage(i18n("Downloading %1: %2%", name, percent));
+    });
+    connect(job, &KJob::result, this, [this, job, files, done, failureMessage] {
+        if (job->error()) {
+            statusBar()->clearMessage();
+            KMessageBox::detailedError(this, failureMessage, job->errorString());
+            return;
+        }
+        download(files, done, failureMessage);
+    });
 }
 
 void MainWindow::runProton(const QString &prefix,
@@ -478,40 +508,61 @@ void MainWindow::updateProton(std::function<void()> then)
         KMessageBox::information(this, i18n("Close running games and installers first: updating removes the old GE-Proton."));
         return;
     }
+    const QString failed = i18n("GE-Proton update failed.");
     statusBar()->showMessage(i18n("Updating GE-Proton…"));
-    spawn(
-        Launcher::updateCommand(false),
-        Output::Background,
-        [this, then](int exitCode) {
-            updateTitle();
-            if (exitCode == 0 && then) {
-                then();
+    fetch(
+        Launcher::protonReleaseApi(),
+        [this, then, failed](const QByteArray &json) {
+            const std::optional<Launcher::ProtonRelease> release = Launcher::protonRelease(json);
+            if (!release) {
+                statusBar()->clearMessage();
+                KMessageBox::error(this, failed + u' ' + i18n("GitHub's release has no x86_64 build."));
+                return;
             }
+            if (release->folder == Launcher::protonVersion()) {
+                statusBar()->showMessage(i18n("Already on latest: %1", release->folder), 5000);
+                return;
+            }
+            const QString base = Launcher::dataDir() + u"/proton/"_s + release->folder;
+            download(
+                {{release->tarball, base + u".tar.gz"_s}, {release->checksum, base + u".sha512sum"_s}},
+                [this, then, failed, folder = release->folder] {
+                    statusBar()->showMessage(i18n("Installing %1…", folder));
+                    spawn(
+                        Launcher::protonInstallCommand(folder),
+                        Output::Background,
+                        [this, then](int exitCode) {
+                            updateTitle();
+                            if (exitCode == 0 && then) {
+                                then();
+                            }
+                        },
+                        failed);
+                },
+                failed);
         },
-        i18n("GE-Proton update failed."));
+        failed);
 }
 
 void MainWindow::checkForUpdate()
 {
-    const Launcher::Command command = Launcher::updateCommand(true);
-    auto *process = new QProcess(this);
-    connect(process, &QProcess::finished, this, [this, process](int exitCode) {
-        const QString latest = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
-        const QString installed = Launcher::protonVersion();
-        process->deleteLater();
-        if (exitCode != 0 || latest.isEmpty() || installed.isEmpty() || latest == installed) {
-            return;
-        }
-        if (KMessageBox::questionTwoActions(this,
-                                            i18n("%1 is available (you have %2).", latest, installed),
-                                            i18n("GE-Proton Update"),
-                                            KGuiItem(i18n("Update"), u"download"_s),
-                                            KGuiItem(i18n("Later")))
-            == KMessageBox::PrimaryAction) {
-            updateProton();
-        }
-    });
-    process->start(command.program, command.args);
+    fetch(Launcher::protonReleaseApi(),
+          [this](const QByteArray &json) {
+              const std::optional<Launcher::ProtonRelease> release = Launcher::protonRelease(json);
+              const QString installed = Launcher::protonVersion();
+              if (!release || installed.isEmpty() || release->folder == installed) {
+                  return;
+              }
+              if (KMessageBox::questionTwoActions(this,
+                                                  i18n("%1 is available (you have %2).", release->folder, installed),
+                                                  i18n("GE-Proton Update"),
+                                                  KGuiItem(i18n("Update"), u"download"_s),
+                                                  KGuiItem(i18n("Later")))
+                  == KMessageBox::PrimaryAction) {
+                  updateProton();
+              }
+          },
+          {});
 }
 
 void MainWindow::scanShortcuts(const QString &prefix, const QString &programsFolder)
@@ -733,16 +784,34 @@ void MainWindow::editEnhancements()
         if (ReShade::downloaded()) {
             openFolder();
         } else {
+            const QString failed = i18n("Downloading ReShade failed.");
             statusBar()->showMessage(i18n("Downloading ReShade…"));
-            spawn(
-                ReShade::downloadCommand(),
-                Output::Background,
-                [openFolder](int exitCode) {
-                    if (exitCode == 0) {
-                        openFolder();
+            fetch(
+                ReShade::homePage,
+                [this, openFolder, failed](const QByteArray &page) {
+                    const QUrl setup = ReShade::setupUrl(page);
+                    if (!setup.isValid()) {
+                        statusBar()->clearMessage();
+                        KMessageBox::error(this, failed + u' ' + i18n("No setup link on %1.", ReShade::homePage.toString()));
+                        return;
                     }
+                    const QString dir = ReShade::dir() + u'/';
+                    download(
+                        {{setup, dir + u"setup.exe"_s}, {ReShade::shaders, dir + u"shaders.tar.gz"_s}},
+                        [this, openFolder, failed, setup] {
+                            spawn(
+                                ReShade::unpackCommand(setup),
+                                Output::Background,
+                                [openFolder](int exitCode) {
+                                    if (exitCode == 0) {
+                                        openFolder();
+                                    }
+                                },
+                                failed);
+                        },
+                        failed);
                 },
-                i18n("Downloading ReShade failed."));
+                failed);
         }
     }
 }

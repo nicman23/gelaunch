@@ -7,8 +7,10 @@
 #include <QMap>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 
 #include <functional>
+#include <optional>
 
 namespace Launcher
 {
@@ -88,9 +90,6 @@ QString uniqueName(const QString &base, const std::function<bool(const QString &
 /// The exe a program runs: a .lnk's target (resolved inside the prefix), otherwise target itself.
 QString programExe(const QString &prefix, const QString &target);
 QString shellQuote(const QString &text);
-/// Bash function `download URL [FILE]` for gelaunch's scripts: to FILE with a progress bar, or to stdout, with
-/// curl or else wget, whichever is installed; with neither it stops the script with an error saying so.
-QString downloadFunction();
 /// A name for an installer: its file name without words like "setup" and versions, else its folder's name.
 QString guessName(const QString &exePath);
 
@@ -121,8 +120,18 @@ QString gogUmuId(const QString &prefix);
 Command winetricksCommand(const QString &prefix);
 /// Extracts an archive (zip, rar, 7z, tar.*, self-extracting .exe) into destination with 7-Zip.
 Command extractCommand(const QString &archive, const QString &destination);
-/// Download the latest GE-Proton (or with checkOnly, print its folder name).
-Command updateCommand(bool checkOnly);
+/// GitHub's description of the latest GE-Proton release (JSON).
+QUrl protonReleaseApi();
+/// The x86_64 build in a release: its folder name (e.g. GE-Proton11-17-x86_64), tarball and sha512 file.
+struct ProtonRelease {
+    QString folder;
+    QUrl tarball;
+    QUrl checksum;
+};
+std::optional<ProtonRelease> protonRelease(const QByteArray &json);
+/// After <proton dir>/<folder>.tar.gz and <folder>.sha512sum are downloaded: verify, unpack, make it current and
+/// remove older versions.
+Command protonInstallCommand(const QString &folder);
 
 QList<Install> load();
 bool save(const QList<Install> &installs);

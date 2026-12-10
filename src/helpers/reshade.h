@@ -25,8 +25,13 @@ QString label(Api api);
 /// <dataDir>/reshade: ReShade32.dll, ReShade64.dll, Shaders/, Textures/
 QString dir();
 bool downloaded();
-/// Downloads the latest ReShade and the slim shader set into dir().
-Launcher::Command downloadCommand();
+/// Where the latest ReShade setup is linked from, and the setup in that page (invalid if not found).
+inline const QUrl homePage{QStringLiteral("https://reshade.me/")};
+QUrl setupUrl(const QByteArray &page);
+/// The slim shader set (tar.gz).
+inline const QUrl shaders{QStringLiteral("https://codeload.github.com/crosire/reshade-shaders/tar.gz/refs/heads/slim")};
+/// After setup.exe and shaders.tar.gz are downloaded into dir(): unpack the DLLs and shaders.
+Launcher::Command unpackCommand(const QUrl &setup);
 
 /// choice: empty (off), "auto", "d3d9", "dxgi" or "opengl32". Places or removes ReShade next to the game
 /// and returns the DLL override to add to WINEDLLOVERRIDES ("dxgi=n,b"), or empty.

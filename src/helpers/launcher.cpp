@@ -28,24 +28,17 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-// Runs as: bash -c <downloadFunction + script> update <proton dir> [check]
-const auto updateScript =
+// Runs as: bash -c <script> install <proton dir> <release folder>, after <folder>.tar.gz and <folder>.sha512sum
+// were downloaded into <proton dir>.
+const auto installScript =
     uR"SH(set -euo pipefail
-mkdir -p "$1" && cd "$1"
-rel=$(download https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest)
-asset() { jq -r --arg s "$1" '[.assets[].browser_download_url | select(endswith($s) and (contains("aarch64") | not))][0]' <<<"$rel"; }
-tar_url=$(asset .tar.gz); sum_url=$(asset .sha512sum); tgz=${tar_url##*/}; dir=${tgz%.tar.gz}
-if [ "${2:-}" = check ]; then echo "$dir"; exit 0; fi
-if [ "$(readlink current || true)" = "$dir" ]; then echo "Already on latest: $dir"; exit 0; fi
-echo "Latest: $dir"
-set -x
-download "$tar_url" "$tgz"
-download "$sum_url" | sha512sum -c
-tar -xzf "$tgz"
-rm "$tgz"
-test -x "$dir/proton"
-ln -sfn "$dir" current
-for d in GE-Proton*/; do [ "${d%/}" = "$dir" ] || rm -rf "$d"; done
+cd "$1"
+sha512sum -c "$2.sha512sum"
+tar -xzf "$2.tar.gz"
+rm "$2.tar.gz" "$2.sha512sum"
+test -x "$2/proton"
+ln -sfn "$2" current
+for d in GE-Proton*/; do [ "${d%/}" = "$2" ] || rm -rf "$d"; done
 )SH"_s;
 
 enum class GpuVendor {
@@ -139,21 +132,6 @@ QString uniqueName(const QString &base, const std::function<bool(const QString &
 QString programExe(const QString &prefix, const QString &target)
 {
     return target.endsWith(u".lnk"_s, Qt::CaseInsensitive) ? Icons::shortcutTarget(prefix, target) : target;
-}
-
-QString downloadFunction()
-{
-    return uR"SH(download() {
-    if command -v curl >/dev/null; then
-        if [ -n "${2:-}" ]; then curl -fL --progress-bar -o "$2" "$1"; else curl -fsSL "$1"; fi
-    elif command -v wget >/dev/null; then
-        if [ -n "${2:-}" ]; then wget -q --show-progress --progress=bar:force -O "$2" "$1"; else wget -qO- "$1"; fi
-    else
-        echo "gelaunch needs curl or wget to download; install one of them." >&2
-        exit 127
-    fi
-}
-)SH"_s;
 }
 
 QString shellQuote(const QString &text)
@@ -516,14 +494,37 @@ Command extractCommand(const QString &archive, const QString &destination)
     return Command{u"7z"_s, {u"x"_s, u"-y"_s, u"-bso0"_s, u"-bsp0"_s, u"-o"_s + destination, archive}, {}, {}};
 }
 
-Command updateCommand(bool checkOnly)
+QUrl protonReleaseApi()
 {
-    const QString dir = dataDir() + u"/proton"_s;
-    Command command{u"bash"_s, {u"-c"_s, downloadFunction() + updateScript, u"update"_s, dir}, {}, {}};
-    if (checkOnly) {
-        command.args << u"check"_s;
+    return QUrl(u"https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"_s);
+}
+
+std::optional<ProtonRelease> protonRelease(const QByteArray &json)
+{
+    ProtonRelease release;
+    const QJsonArray assets = QJsonDocument::fromJson(json).object().value(u"assets").toArray();
+    for (const QJsonValue &asset : assets) {
+        const QUrl url(asset.toObject().value(u"browser_download_url").toString());
+        const QString name = url.fileName();
+        if (name.contains(u"aarch64"_s)) {
+            continue;
+        }
+        if (name.endsWith(u".tar.gz"_s)) {
+            release.tarball = url;
+            release.folder = name.chopped(7);
+        } else if (name.endsWith(u".sha512sum"_s)) {
+            release.checksum = url;
+        }
     }
-    return command;
+    if (release.folder.isEmpty() || !release.checksum.isValid()) {
+        return std::nullopt;
+    }
+    return release;
+}
+
+Command protonInstallCommand(const QString &folder)
+{
+    return Command{u"bash"_s, {u"-c"_s, installScript, u"install"_s, dataDir() + u"/proton"_s, folder}, {}, {}};
 }
 
 QList<Install> load()

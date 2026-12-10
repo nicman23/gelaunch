@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 
@@ -17,16 +18,14 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-// Runs as: bash -c <Launcher::downloadFunction() + script> reshade <dir>
-const auto downloadScript =
+// Runs as: bash -c <script> reshade <dir> <setup file name>, after setup.exe and shaders.tar.gz were downloaded into <dir>.
+const auto unpackScript =
     uR"SH(set -euo pipefail
-mkdir -p "$1" && cd "$1"
-setup=$(download https://reshade.me/ | grep -o 'downloads/ReShade_Setup_[0-9.]*\.exe' | head -1)
-download "https://reshade.me/$setup" setup.exe
+cd "$1"
 bsdtar -xf setup.exe ReShade32.dll ReShade64.dll
-rm setup.exe
-download https://codeload.github.com/crosire/reshade-shaders/tar.gz/refs/heads/slim | tar -xz --strip-components=1
-echo "${setup##*/}" > version
+tar -xzf shaders.tar.gz --strip-components=1
+rm setup.exe shaders.tar.gz
+echo "$2" > version
 )SH"_s;
 
 // Which file in the game folder gelaunch put there (so the game's own DLLs are never touched).
@@ -141,9 +140,16 @@ bool downloaded()
     return QFileInfo::exists(dir() + u"/ReShade64.dll"_s) && QFileInfo::exists(dir() + u"/ReShade32.dll"_s);
 }
 
-Launcher::Command downloadCommand()
+QUrl setupUrl(const QByteArray &page)
 {
-    return Launcher::Command{u"bash"_s, {u"-c"_s, Launcher::downloadFunction() + downloadScript, u"reshade"_s, dir()}, {}, {}};
+    static const QRegularExpression link(u"downloads/ReShade_Setup_[0-9.]*\\.exe"_s);
+    const QRegularExpressionMatch match = link.match(QString::fromUtf8(page));
+    return match.hasMatch() ? QUrl(u"https://reshade.me/"_s + match.captured()) : QUrl();
+}
+
+Launcher::Command unpackCommand(const QUrl &setup)
+{
+    return Launcher::Command{u"bash"_s, {u"-c"_s, unpackScript, u"reshade"_s, dir(), setup.fileName()}, {}, {}};
 }
 
 QString apply(const QString &prefix, const QString &target, const QString &choice)
