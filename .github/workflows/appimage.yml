@@ -52,7 +52,12 @@ jobs:
           # - KIO's downloads: the kioworker program (KIO looks in libexec/kf6 beside its library) and the
           #   http and file workers (Qt plugins in kf6/kio). kioworker is its own Qt program: it needs its own
           #   qt.conf to find the bundled plugins (TLS for https), like the one linuxdeploy writes for gelaunch.
+          # - the C++ runtime: linuxdeploy leaves libstdc++/libgcc_s to the host, but Arch builds with the newest
+          #   GCC and its libraries need symbols older distributions lack (e.g. GLIBCXX_3.4.35 on Ubuntu 26.04).
+          #   Bundled, they load first through the binaries' rpath; libstdc++ stays backward compatible for
+          #   host libraries (GL drivers) that load it too.
           # --deploy-deps-only bundles these plugins' libraries (KStyle, KColorScheme, …).
+          install -Dm644 -t AppDir/usr/lib /usr/lib/libstdc++.so.6 /usr/lib/libgcc_s.so.1
           install -Dm644 -t AppDir/usr/bin/kiconthemes6/iconengines /usr/lib/qt6/plugins/kiconthemes6/iconengines/KIconEnginePlugin.so
           install -Dm755 -t AppDir/usr/lib/libexec/kf6 /usr/lib/kf6/kioworker
           printf '[Paths]\nPrefix = ../../../\nPlugins = plugins\n' > AppDir/usr/lib/libexec/kf6/qt.conf
