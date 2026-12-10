@@ -1,5 +1,8 @@
-# Builds gelaunch as an AppImage: Arch Linux has Qt 6 and KDE Frameworks 6 packaged, linuxdeploy and its
-# Qt plugin bundle them. Every run uploads the AppImage as an artifact; a v* tag also publishes a release.
+# Builds gelaunch as an AppImage with linuxdeploy and its Qt plugin. Every run uploads the AppImage as an
+# artifact; a v* tag also publishes a release.
+# Built on Debian 13: an AppImage bundles everything except glibc, which it takes from the host, so it runs on
+# systems with the build system's glibc (2.41) or newer. Debian 13 is old enough for that and has Qt 6 and
+# KDE Frameworks 6 packaged. (Arch's glibc is always the newest, so an Arch build only runs on equally new hosts.)
 name: AppImage
 
 on:
@@ -15,13 +18,17 @@ permissions:
 jobs:
   appimage:
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container: debian:13
     steps:
       - name: Install build dependencies
         run: |
-          pacman -Syu --noconfirm --needed git base-devel cmake ninja extra-cmake-modules \
-            qt6-base qt6-svg kcolorscheme kconfig kconfigwidgets kcoreaddons ki18n kiconthemes kio kjobwidgets kwidgetsaddons kxmlgui \
-            breeze breeze-icons file patchelf desktop-file-utils github-cli
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates curl file patchelf desktop-file-utils gh \
+            cmake ninja-build g++ extra-cmake-modules qt6-base-dev qmake6 qt6-svg-plugins \
+            libkf6colorscheme-dev libkf6config-dev libkf6configwidgets-dev libkf6coreaddons-dev libkf6i18n-dev \
+            libkf6iconthemes-dev libkf6iconthemes-bin libkf6jobwidgets-dev libkf6kio-dev kio6 \
+            libkf6widgetsaddons-dev libkf6xmlgui-dev kde-style-breeze breeze-icon-theme
 
       - uses: actions/checkout@v4
 
@@ -34,7 +41,7 @@ jobs:
       - name: Package
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1 # no FUSE in the container
-          NO_STRIP: 1 # linuxdeploy's bundled strip cannot handle binaries from current binutils (.relr.dyn)
+          NO_STRIP: 1 # linuxdeploy's bundled strip is older than current binutils' output
           QMAKE: /usr/bin/qmake6
           EXTRA_QT_MODULES: svg # the SVG icon engine (iconengines/libqsvgicon.so): Breeze icons are SVG
           LDAI_OUTPUT: gelaunch-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}-x86_64.AppImage
@@ -44,6 +51,7 @@ jobs:
           chmod +x linuxdeploy-*.AppImage
           # gelaunch.desktop uses the stock .exe icon; linuxdeploy needs that icon as a file
           cp /usr/share/icons/breeze/mimetypes/64/application-x-ms-dos-executable.svg .
+          lib=/usr/lib/x86_64-linux-gnu
           # What KDE apps use outside Plasma, which linuxdeploy-plugin-qt does not know about:
           # - KDE's icon engine, which KIconTheme::initTheme() routes QIcon::fromTheme through; without it Breeze's
           #   monochrome icons are not recoloured. initTheme() finds it in <exe dir>/kiconthemes6 (its lookup for
@@ -52,17 +60,12 @@ jobs:
           # - KIO's downloads: the kioworker program (KIO looks in libexec/kf6 beside its library) and the
           #   http and file workers (Qt plugins in kf6/kio). kioworker is its own Qt program: it needs its own
           #   qt.conf to find the bundled plugins (TLS for https), like the one linuxdeploy writes for gelaunch.
-          # - the C++ runtime: linuxdeploy leaves libstdc++/libgcc_s to the host, but Arch builds with the newest
-          #   GCC and its libraries need symbols older distributions lack (e.g. GLIBCXX_3.4.35 on Ubuntu 26.04).
-          #   Bundled, they load first through the binaries' rpath; libstdc++ stays backward compatible for
-          #   host libraries (GL drivers) that load it too.
           # --deploy-deps-only bundles these plugins' libraries (KStyle, KColorScheme, …).
-          install -Dm644 -t AppDir/usr/lib /usr/lib/libstdc++.so.6 /usr/lib/libgcc_s.so.1
-          install -Dm644 -t AppDir/usr/bin/kiconthemes6/iconengines /usr/lib/qt6/plugins/kiconthemes6/iconengines/KIconEnginePlugin.so
-          install -Dm755 -t AppDir/usr/lib/libexec/kf6 /usr/lib/kf6/kioworker
+          install -Dm644 -t AppDir/usr/bin/kiconthemes6/iconengines $lib/qt6/plugins/kiconthemes6/iconengines/KIconEnginePlugin.so
+          install -Dm755 -t AppDir/usr/lib/libexec/kf6 $lib/libexec/kf6/kioworker
           printf '[Paths]\nPrefix = ../../../\nPlugins = plugins\n' > AppDir/usr/lib/libexec/kf6/qt.conf
-          install -Dm644 -t AppDir/usr/plugins/kf6/kio /usr/lib/qt6/plugins/kf6/kio/kio_http.so /usr/lib/qt6/plugins/kf6/kio/kio_file.so
-          install -Dm644 -t AppDir/usr/plugins/styles /usr/lib/qt6/plugins/styles/breeze6.so
+          install -Dm644 -t AppDir/usr/plugins/kf6/kio $lib/qt6/plugins/kf6/kio/kio_http.so $lib/qt6/plugins/kf6/kio/kio_file.so
+          install -Dm644 -t AppDir/usr/plugins/styles $lib/qt6/plugins/styles/breeze6.so
           install -Dm644 -t AppDir/usr/share/color-schemes /usr/share/color-schemes/Breeze*.colors
           # On failure, put the end of linuxdeploy's output into an annotation (public, unlike the log).
           ./linuxdeploy-x86_64.AppImage --appdir AppDir \
