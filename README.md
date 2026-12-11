@@ -19,6 +19,20 @@ Other features:
 4. Library location detection.
 5. An enhancements menu for OptiScaler, FSR and DLL upgrades.
 
+## Screenshots
+
+Right-click an install for its prefix tools: launch options, enhancements, environment, winetricks, moving the prefix and more.
+
+![Install context menu](screenshots/install-menu.png)
+
+Installs with several Start-menu shortcuts expand into them; each shortcut gets its own launch options and enhancements.
+
+![Shortcut context menu](screenshots/shortcut-menu.png)
+
+The enhancements dialog: overlays, performance tweaks, upscaler upgrades and ReShade, per game.
+
+![Enhancements dialog](screenshots/enhancements.png)
+
 ## Install
 
 - **AppImage:** download it from [Releases](https://github.com/nicman23/gelaunch/releases), make it executable and run it. It needs glibc 2.39 or newer: Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch.
